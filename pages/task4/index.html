@@ -1,64 +1,92 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Разрежь фигуру</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="../../styles/template.css">
+    <link rel="stylesheet" href="../../styles/template.css">
+    <link rel="stylesheet" href="../../styles/media.css">
+    <link rel="stylesheet" href="./media.css">
+    <script src="../../scripts/burger.js" defer></script>
+    <script src="script.js" defer></script>
+    <title>Task3</title>
 </head>
 <body>
-
-    <div id="app">
-        <section id="screen-menu" class="screen active">
-            <h1>Разрежь фигуру</h1>
-            <p class="subtitle">Обучающая игра для будущих гениев геометрии!</p>
-
-            <div class="auth-box">
-                <label for="player-name">Введите ваше имя:</label>
-                <input type="text" id="player-name" placeholder="Например: Иван" maxlength="15" autocomplete="off">
-                <p id="error-msg" class="error hidden">Пожалуйста, введите имя!</p>
-            </div>
-
-            <div class="menu-buttons">
-                <button id="btn-start" class="btn primary">Начать игру</button>
-                <button id="btn-rating" class="btn secondary">Таблица рейтинга</button>
-            </div>
-        </section>
-
-        <section id="screen-game" class="screen hidden">
-            <div class="hud">
-                <span id="hud-player-name">Игрок: ...</span>
-                <div class="hud-stats">
-                    <span>Уровень: <span id="hud-level">1</span></span>
-                    <span>Время: <span id="hud-timer">60</span>с</span>
-                    <span>Счет: <span id="hud-score">0</span></span>
+    <header class="header">
+        <div class="header-content container">
+            <a class="logo" href="../../index.html">
+                <span class="logo-text">Gym<span>Pro</span></span>
+            </a>
+            <button class="nav__burger" id="nav__burger__btn">
+                <div class="nav__burger__line"></div>
+                <div class="nav__burger__line"></div>
+                <div class="nav__burger__line"></div>
+            </button>
+            <div id="nav__burger__background"></div>
+            <nav class="nav" id="nav__burger">
+                <div class="nav__title__menu">
+                    <span>Menu</span>
+                    <button id="nav__burger__close">&times;</button>
                 </div>
-                <button id="btn-exit" class="btn small">Выйти</button>
-            </div>
-            
-            <div class="game-header">
-                <h2 id="game-prompt">Задание загружается...</h2>
+                <a href="../task1/index.html" class="nav__link">задание 1 <span class="nav__link__arrow">&rarr;</span></a>
+                <a href="../task2/index.html" class="nav__link">задание 2 <span class="nav__link__arrow">&rarr;</span></a>
+                <a href="" class="nav__link">задание 3 <span class="nav__link__arrow">&rarr;</span></a>
+                <a href="#" class="nav__link">задание 4 <span class="nav__link__arrow">&rarr;</span></a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section class="container ">
+
+            <div class="top-section" id="top-section"></div>
+
+            <div class="down-section"> 
+                <div class="down-section__left-down-section">
+
+                    <ul class="associative-list" id="associative-list">
+                    </ul>
+
+                </div>
+
+                <div class="down-section__right-down-section">
+
+                    <div class="down-section__right-down-section__data-form">
+                        <input type="text" id="data-input">
+                        <button type="button" id="puzzle-out">Разобрать</button>
+                    </div>
+
+                    <div class="interactive-container" id="workspace"></div>
+
+                    </div>
+
+                </div>
             </div>
 
-            <div id="game-area" class="game-area">
-                <canvas id="cut-canvas"></canvas>
-            </div>
         </section>
+    </main>
 
-        <section id="screen-rating" class="screen hidden">
-            <h1>Таблица рейтинга</h1>
-            <button id="btn-back-menu" class="btn primary">Назад в меню</button>
-        </section>
-    </div>
-
-    <script src="scripts/shapes.js"></script>
-    <script src="scripts/trail.js"></script>
-
-    <script src="scripts/level1.js"></script>
-    <script src="scripts/level2.js"></script>
-    <script src="scripts/level3.js"></script>
-
-    <script src="scripts/gameManager.js"></script>
-    <script src="scripts/main.js"></script>
+    <footer class="footer">
+        <div class="footer__content container">
+            <div class="logo">
+                <span class="logo-text">Gym<span>Pro</span></span>
+            </div>
+            <nav class="nav">
+                <a href="../task1/index.html" class="nav__link">задание 1</a>
+                <a href="" class="nav__link">задание 2</a>
+                <a href="#" class="nav__link">задание 3</a>
+                <a href="#" class="nav__link">задание 4</a>
+            </nav>
+            <div class="footer__contacts">
+                <div class="footer__contacts__mail">zalomov.ie@edu.spbstu.ru</div>
+                <ul class="footer__contacts__socials">
+                    <li><img src="../../images/inst.png" alt="inst"></li>
+                    <li><img src="../../images/git.png" alt="git"></li>
+                    <li><img src="../../images//vk.png" alt="vk"></li>
+                </ul>
+            </div>
+        </div>
+    </footer>
 </body>
 </html>

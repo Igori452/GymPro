@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Разрежь фигуру</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="app">
+        <section id="screen-menu" class="screen active">
+            <h1>Разрежь фигуру</h1>
+            <p class="subtitle">Обучающая игра для будущих гениев геометрии!</p>
+
+            <div class="auth-box">
+                <label for="player-name">Введите ваше имя:</label>
+                <input type="text" id="player-name" placeholder="Например: Иван" maxlength="15" autocomplete="off">
+                <p id="error-msg" class="error hidden">Пожалуйста, введите имя!</p>
+            </div>
+
+            <div class="menu-buttons">
+                <button id="btn-start" class="btn primary">Начать игру</button>
+                <button id="btn-rating" class="btn secondary">Таблица рейтинга</button>
+            </div>
+        </section>
+
+        <section id="screen-game" class="screen hidden">
+            <div class="hud">
+                <span id="hud-player-name">Игрок: ...</span>
+                <div class="hud-stats">
+                    <span>Уровень: <span id="hud-level">1</span></span>
+                    <span>Время: <span id="hud-timer">60</span>с</span>
+                    <span>Счет: <span id="hud-score">0</span></span>
+                </div>
+                <button id="btn-exit" class="btn small">Выйти</button>
+            </div>
+            
+            <div class="game-header">
+                <h2 id="game-prompt">Задание загружается...</h2>
+            </div>
+
+            <div id="game-area" class="game-area">
+                <canvas id="cut-canvas"></canvas>
+            </div>
+        </section>
+
+        <section id="screen-rating" class="screen hidden">
+            <h1>Таблица рейтинга</h1>
+            <button id="btn-back-menu" class="btn primary">Назад в меню</button>
+        </section>
+    </div>
+
+    <script src="scripts/shapes.js"></script>
+    <script src="scripts/trail.js"></script>
+
+    <script src="scripts/level1.js"></script>
+    <script src="scripts/level2.js"></script>
+    <script src="scripts/level3.js"></script>
+
+    <script src="scripts/gameManager.js"></script>
+    <script src="scripts/main.js"></script>
+
+</body>
+</html>
