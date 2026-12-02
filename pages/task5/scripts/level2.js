@@ -2,11 +2,11 @@
 const Level2 = {
     config: {
         timeLimit: 60,
-        spawnInterval: 1000, 
-        baseFallSpeed: 1.5,  
+        spawnInterval: 950, 
+        baseFallSpeed: 1.7,  
         pointsForCut: 15,
         pointsForWrong: -10,
-        pointsForMiss: -5,
+        pointsForMiss: -5    
     },
 
     colorNames: {
@@ -14,16 +14,14 @@ const Level2 = {
         '#f1c40f': 'ЖЕЛТЫЕ', '#9b59b6': 'ФИОЛЕТОВЫЕ'
     },
     shapeNames: {
-        'circle': 'КРУГИ', 'square': 'КВАДРАТЫ', 'triangle': 'ТРЕУГОЛЬНИКИ', 
+        'triangle': 'ТРЕУГОЛЬНИКИ', 'quad': 'ЧЕТЫРЕХУГОЛЬНИКИ', 
         'pentagon': 'ПЯТИУГОЛЬНИКИ', 'hexagon': 'ШЕСТИУГОЛЬНИКИ'
     },
 
-    cutsRequired: 0, 
     targetColor: null,
     targetType: null,
     isLevelEnding: false,
     gameArea: null,
-    pieceColors: ['#e74c3c', '#2ecc71', '#3498db', '#f1c40f', '#9b59b6'],
     
     activeShapes: [], 
     spawnTimer: null,
@@ -50,39 +48,113 @@ const Level2 = {
         
         this.targetColor = ShapesFactory.getRandom(colorsKeys);
         this.targetType = ShapesFactory.getRandom(shapesKeys);
-        
-        this.cutsRequired = Math.floor(Math.random() * 4) + 1;
-
-        let timesText = "раз";
-        if (this.cutsRequired >= 2 && this.cutsRequired <= 4) timesText = "раза";
 
         const colorText = this.colorNames[this.targetColor];
         const shapeText = this.shapeNames[this.targetType];
 
-        document.getElementById('game-prompt').textContent = `Разрежь ${colorText} ${shapeText}. Каждую по ${this.cutsRequired} ${timesText}!`;
+        document.getElementById('game-prompt').textContent = `На лету разрезай все ${colorText} ${shapeText} одним взмахом!`;
     },
 
     bindEvents() {
+        let prevX = null;
+        let prevY = null;
+
+        const checkSegmentIntersection = (x1, y1, x2, y2) => {
+            for (let i = this.activeShapes.length - 1; i >= 0; i--) {
+                const el = this.activeShapes[i];
+                if (el.classList.contains('cut') || el.classList.contains('wrong')) continue;
+
+                const rect = el.getBoundingClientRect();
+                const pad = rect.width * 0.12;
+                const left = rect.left + pad;
+                const right = rect.right - pad;
+                const top = rect.top + pad;
+                const bottom = rect.bottom - pad;
+
+                if (this.segmentHitsRect(x1, y1, x2, y2, left, top, right, bottom)) {
+                    if (el.dataset.isTarget === 'true') {
+                        this.handleTargetHit(el, x1, y1, x2, y2);
+                    } else {
+                        this.handleDistractorHit(el);
+                    }
+                }
+            }
+        };
+
         this.gameArea.onmousedown = (e) => {
             if (this.isLevelEnding) return;
             GameManager.isCutting = true;
+            prevX = e.clientX;
+            prevY = e.clientY;
             BladeEffect.start(e);
         };
         this.gameArea.onmousemove = (e) => {
-            if (GameManager.isCutting) BladeEffect.draw(e);
+            if (!GameManager.isCutting || this.isLevelEnding) return;
+            BladeEffect.draw(e);
+            if (prevX !== null && prevY !== null) {
+                checkSegmentIntersection(prevX, prevY, e.clientX, e.clientY);
+            }
+            prevX = e.clientX;
+            prevY = e.clientY;
         };
-        this.gameArea.onmouseup = (e) => {
+        this.gameArea.onmouseup = () => {
             if (!GameManager.isCutting || this.isLevelEnding) return;
             GameManager.isCutting = false;
+            prevX = null;
+            prevY = null;
             BladeEffect.stop();
         };
+
+        if (!this.gameArea.dataset.touchBoundL2) {
+            this.gameArea.dataset.touchBoundL2 = 'true';
+            this.gameArea.addEventListener('touchstart', (e) => {
+                if (this.isLevelEnding) return;
+                const t = e.touches[0];
+                prevX = t.clientX;
+                prevY = t.clientY;
+            }, { passive: true });
+
+            this.gameArea.addEventListener('touchmove', (e) => {
+                if (!GameManager.isCutting || this.isLevelEnding) return;
+                const t = e.touches[0];
+                if (prevX !== null && prevY !== null) {
+                    checkSegmentIntersection(prevX, prevY, t.clientX, t.clientY);
+                }
+                prevX = t.clientX;
+                prevY = t.clientY;
+            }, { passive: true });
+        }
     },
 
-       spawnShape() {
+    segmentHitsRect(x1, y1, x2, y2, minX, minY, maxX, maxY) {
+
+        if ((x1 >= minX && x1 <= maxX && y1 >= minY && y1 <= maxY) ||
+            (x2 >= minX && x2 <= maxX && y2 >= minY && y2 <= maxY)) {
+            return true;
+        }
+
+        if ((x1 < minX && x2 < minX) || (x1 > maxX && x2 > maxX) ||
+            (y1 < minY && y2 < minY) || (y1 > maxY && y2 > maxY)) {
+            return false;
+        }
+
+        const steps = 6;
+        for (let s = 1; s < steps; s++) {
+            const t = s / steps;
+            const px = x1 + (x2 - x1) * t;
+            const py = y1 + (y2 - y1) * t;
+            if (px >= minX && px <= maxX && py >= minY && py <= maxY) {
+                return true;
+            }
+        }
+        return false;
+    },
+
+    spawnShape() {
         if (this.isLevelEnding) return;
 
         const isMobile = window.innerWidth <= 768;
-        const size = isMobile ? (50 + Math.random() * 12) : (70 + Math.random() * 20); 
+        const size = isMobile ? (55 + Math.random() * 15) : (75 + Math.random() * 20); 
         
         const lanesCount = 4; 
         const laneWidth = this.gameArea.clientWidth / lanesCount;
@@ -105,7 +177,7 @@ const Level2 = {
         const chosenLane = ShapesFactory.getRandom(availableLanes);
         const x = (chosenLane * laneWidth) + (laneWidth / 2) - (size / 2);
 
-        let isTarget = Math.random() < 0.4;
+        let isTarget = Math.random() < 0.45;
 
         let type, color;
         if (isTarget) {
@@ -123,72 +195,9 @@ const Level2 = {
         el.style.left = `${x}px`;
         el.style.top = `-${size}px`; 
         
-        el.dataset.speed = this.config.baseFallSpeed + Math.random() * 1.0; 
+        el.dataset.speed = this.config.baseFallSpeed + Math.random() * 1.1; 
         el.dataset.isTarget = isTarget;
-        el.dataset.hits = 0;
         el.dataset.lane = chosenLane;
-        el.dataset.size = size;
-
-        el.addEventListener('mouseenter', (e) => {
-            if (!GameManager.isCutting || this.isLevelEnding || el.classList.contains('cut') || el.classList.contains('wrong')) return;
-            el.dataset.startX = e.clientX;
-            el.dataset.startY = e.clientY;
-            el.dataset.slicing = 'true';
-        });
-
-        el.addEventListener('mousemove', (e) => {
-            if (!GameManager.isCutting || this.isLevelEnding || el.classList.contains('cut') || el.classList.contains('wrong')) return;
-            if (el.dataset.slicing !== 'true') {
-                el.dataset.startX = e.clientX;
-                el.dataset.startY = e.clientY;
-                el.dataset.slicing = 'true';
-                return;
-            }
-
-            const dist = Math.hypot(e.clientX - parseFloat(el.dataset.startX), e.clientY - parseFloat(el.dataset.startY));
-            if (dist >= size * 0.3) {
-                el.dataset.slicing = 'false';
-                if (isTarget) {
-                    this.handleTargetHit(el);
-                } else {
-                    this.handleDistractorHit(el);
-                }
-            }
-        });
-
-        el.addEventListener('mouseleave', () => {
-            el.dataset.slicing = 'false';
-        });
-
-        if (!this.gameArea.dataset.touchBoundL2) {
-            this.gameArea.dataset.touchBoundL2 = 'true';
-            this.gameArea.addEventListener('touchmove', (e) => {
-                if (!GameManager.isCutting || this.isLevelEnding) return;
-                const touch = e.touches[0];
-                const hitEl = document.elementFromPoint(touch.clientX, touch.clientY);
-                const shape = hitEl ? hitEl.closest('.shape') : null;
-
-                if (!shape || shape.classList.contains('cut') || shape.classList.contains('wrong')) return;
-
-                if (shape.dataset.slicing !== 'true') {
-                    shape.dataset.startX = touch.clientX;
-                    shape.dataset.startY = touch.clientY;
-                    shape.dataset.slicing = 'true';
-                    return;
-                }
-
-                const shapeSize = parseFloat(shape.dataset.size) || size;
-                const dist = Math.hypot(touch.clientX - parseFloat(shape.dataset.startX), touch.clientY - parseFloat(shape.dataset.startY));
-                if (dist >= shapeSize * 0.3) {
-                    shape.dataset.slicing = 'false';
-                    if (shape.dataset.isTarget === 'true') {
-                        this.handleTargetHit(shape);
-                    } else {
-                        this.handleDistractorHit(shape);
-                    }
-                }
-            }, { passive: true });
-        }
 
         this.activeShapes.push(el);
         this.gameArea.appendChild(el);
@@ -221,39 +230,27 @@ const Level2 = {
         this.animationFrameId = requestAnimationFrame(() => this.animate());
     },
 
-    handleTargetHit(element) {
+    handleTargetHit(element, x1, y1, x2, y2) {
         if (element.classList.contains('cut')) return;
 
-        let currentHits = parseInt(element.dataset.hits) + 1;
-        element.dataset.hits = currentHits;
+        element.classList.add('cut');
+        GameManager.addScore(this.config.pointsForCut);
+        this.activeShapes = this.activeShapes.filter(el => el !== element);
 
-        element.style.pointerEvents = 'none';
-        setTimeout(() => element.style.pointerEvents = 'auto', 300);
+        const rect = element.getBoundingClientRect();
+        const p1 = {
+            x: ((x1 - rect.left) / rect.width) * 100,
+            y: ((y1 - rect.top) / rect.height) * 100
+        };
+        const p2 = {
+            x: ((x2 - rect.left) / rect.width) * 100,
+            y: ((y2 - rect.top) / rect.height) * 100
+        };
 
-        if (currentHits < this.cutsRequired) {
-            const progress = currentHits / this.cutsRequired; 
-            
-            element.style.opacity = 1 - (progress * 0.6); 
-            
-            const shadowColor = `rgba(231, 76, 60, ${0.6 + progress * 0.4})`;
-            const outlineFilter = `drop-shadow(0 0 2px ${shadowColor}) drop-shadow(0 0 4px ${shadowColor}) drop-shadow(0 0 6px ${shadowColor})`;
-            
-            element.style.transform = 'scale(0.9)';
-            element.style.filter = `${outlineFilter} brightness(1.5)`;
-            
-            setTimeout(() => {
-                element.style.transform = 'scale(1)';
-                element.style.filter = outlineFilter;
-            }, 200);
-            
-        } else {
-            element.classList.add('cut');
-            GameManager.addScore(this.config.pointsForCut);
-            
-            this.activeShapes = this.activeShapes.filter(el => el !== element);
-            
-            this.shatterShape(element, this.cutsRequired);
-        }
+        const vertices = JSON.parse(element.dataset.vertices);
+        const [poly1, poly2] = ShapesFactory.slicePolygon(vertices, p1, p2);
+
+        this.shatterPolygon(element, poly1, poly2, p1, p2);
     },
 
     handleDistractorHit(element) {
@@ -267,60 +264,56 @@ const Level2 = {
         }, 500);
     },
 
-    shatterShape(element, piecesCount) {
+    shatterPolygon(element, poly1, poly2, p1, p2) {
         const rect = element.getBoundingClientRect();
         const gameRect = this.gameArea.getBoundingClientRect();
         const left = rect.left - gameRect.left;
         const top = rect.top - gameRect.top;
         const size = rect.width;
-
-        const shapeTypeClass = Array.from(element.classList).find(c => c !== 'shape' && c !== 'cut' && c !== 'wrong');
+        const color = element.dataset.color;
+        
         element.remove();
 
-        const pieceWidth = size / piecesCount;
+        const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+        const normalX = -Math.sin(angle);
+        const normalY = Math.cos(angle);
 
-        for (let i = 0; i < piecesCount; i++) {
-            const wrapper = document.createElement('div');
-            wrapper.classList.add('slice-piece');
-            wrapper.style.width = `${pieceWidth}px`;
-            wrapper.style.height = `${size}px`;
-            wrapper.style.left = `${left + (i * pieceWidth)}px`; 
-            wrapper.style.top = `${top}px`;
-            wrapper.style.overflow = 'hidden';
+        const pieces = (poly1.length >= 3 && poly2.length >= 3) ? [poly1, poly2]
+            : ShapesFactory.slicePolygon(JSON.parse(element.dataset.vertices), {x: 0, y: 30}, {x: 100, y: 70});
 
-            const inner = document.createElement('div');
-            if (shapeTypeClass) inner.classList.add('shape', shapeTypeClass);
-            inner.style.width = `${size}px`;
-            inner.style.height = `${size}px`;
-            inner.style.left = `-${i * pieceWidth}px`; 
-            inner.style.top = `0px`;
-            inner.style.backgroundColor = this.pieceColors[i % this.pieceColors.length];
-            inner.style.pointerEvents = 'none'; 
+        pieces.forEach((poly, idx) => {
+            const piece = document.createElement('div');
+            piece.classList.add('slice-piece');
+            piece.style.width = `${size}px`;
+            piece.style.height = `${size}px`;
+            piece.style.left = `${left}px`;
+            piece.style.top = `${top}px`;
+            piece.style.backgroundColor = color;
+            piece.style.clipPath = ShapesFactory.verticesToClipPath(poly);
+            this.gameArea.appendChild(piece);
+
+            const dir = idx === 0 ? 1 : -1;
+            const offsetX = normalX * 50 * dir;
+            const offsetY = normalY * 50 * dir + 30;
+            const rotation = 22 * dir;
+
+            setTimeout(() => {
+                piece.classList.add('fly-away');
+                piece.style.transform = `translate(${offsetX}px, ${offsetY}px) rotate(${rotation}deg)`;
+            }, 30);
             
-            wrapper.appendChild(inner);
-            this.gameArea.appendChild(wrapper);
-
-            setTimeout(() => {
-                wrapper.classList.add('fly-away');
-                const centerIndex = (piecesCount - 1) / 2;
-                const offsetX = (i - centerIndex) * 50;   
-                const offsetY = (i % 2 === 0 ? -40 : 40); 
-                const rotation = (i - centerIndex) * 20;  
-                wrapper.style.transform = `translate(${offsetX}px, ${offsetY}px) rotate(${rotation}deg)`;
-            }, 50);
-
-            setTimeout(() => {
-                wrapper.remove();
-            }, 1000);
-        }
+            setTimeout(() => piece.remove(), 900);
+        });
     },
 
     stop() {
         this.isLevelEnding = true;
         clearInterval(this.spawnTimer);
         cancelAnimationFrame(this.animationFrameId);
-        
+
+        delete this.gameArea.dataset.touchBoundL2;
         const oldShapes = this.gameArea.querySelectorAll('.shape, .slice-piece');
+
         oldShapes.forEach(shape => shape.remove());
         this.activeShapes = [];
     }

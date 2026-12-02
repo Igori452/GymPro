@@ -1,0 +1,101 @@
+@media (max-width: 768px) {
+    body {
+        align-items: flex-start;
+        padding: 8px;
+    }
+
+    #app {
+        width: 100%;
+        min-height: calc(100vh - 16px);
+        padding: 15px 12px;
+        border-radius: 15px;
+    }
+
+    h1 {
+        font-size: 1.8rem;
+    }
+
+    .subtitle {
+        font-size: 0.95rem;
+        margin-bottom: 18px;
+    }
+
+    .btn {
+        padding: 12px 20px;
+        font-size: 1rem;
+        margin: 5px;
+    }
+
+    .hud {
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+        font-size: 0.95rem;
+    }
+
+    .hud-stats {
+        gap: 12px;
+        font-size: 1rem;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .game-header {
+        margin-bottom: 10px;
+    }
+
+    #game-prompt {
+        font-size: 1.05rem;
+        padding: 8px;
+    }
+
+    #game-area {
+        height: 52vh;
+        min-height: 280px;
+    }
+
+    #result-text {
+        font-size: 1.1rem;
+    }
+
+    #drop-zone p {
+        font-size: 1rem;
+    }
+
+    .rating-table th, .rating-table td {
+        padding: 8px 10px;
+        font-size: 0.95rem;
+    }
+
+    .rules-box {
+        padding: 12px 14px;
+        margin-bottom: 15px;
+    }
+
+    .rules-box li {
+        font-size: 0.88rem;
+    }
+
+    #screen-game.level3-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    #screen-game.level3-layout #game-area {
+        height: 42vh;
+        min-height: 240px;
+    }
+
+    #screen-game.level3-layout #bottom-panel {
+        height: auto;
+        padding: 10px;
+        gap: 8px;
+    }
+
+    #screen-game.level3-layout #drop-zone {
+        width: 185px;
+        height: 185px;
+    }
+}

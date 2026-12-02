@@ -2,8 +2,8 @@
 const Level1 = {
     config: {
         timeLimit: 60,
-        shapesCount: 8,      
-        pointsForCut: 10,    
+        shapesCount: 6,      
+        pointsForCut: 20,    
         pointsForWrong: -5   
     },
 
@@ -12,16 +12,14 @@ const Level1 = {
         '#f1c40f': 'ЖЕЛТЫЕ', '#9b59b6': 'ФИОЛЕТОВЫЕ'
     },
     shapeNames: {
-        'circle': 'КРУГИ', 'square': 'КВАДРАТЫ', 'triangle': 'ТРЕУГОЛЬНИКИ', 
+        'triangle': 'ТРЕУГОЛЬНИКИ', 'quad': 'ЧЕТЫРЕХУГОЛЬНИКИ', 
         'pentagon': 'ПЯТИУГОЛЬНИКИ', 'hexagon': 'ШЕСТИУГОЛЬНИКИ'
     },
 
-    cutsRequired: 0,
     targetColor: null,
     targetType: null,
     isLevelEnding: false,
     gameArea: null,
-    pieceColors: ['#e74c3c', '#2ecc71', '#3498db', '#f1c40f', '#9b59b6'],
 
     init(gameArea) {
         this.isLevelEnding = false;
@@ -41,16 +39,11 @@ const Level1 = {
         
         this.targetColor = ShapesFactory.getRandom(colorsKeys);
         this.targetType = ShapesFactory.getRandom(shapesKeys);
-        
-        this.cutsRequired = Math.floor(Math.random() * 4) + 1;
-
-        let timesText = "раз";
-        if (this.cutsRequired >= 2 && this.cutsRequired <= 4) timesText = "раза";
 
         const colorText = this.colorNames[this.targetColor];
         const shapeText = this.shapeNames[this.targetType];
 
-        document.getElementById('game-prompt').textContent = `Разрежь ${colorText} ${shapeText}. Каждую по ${this.cutsRequired} ${timesText}!`;
+        document.getElementById('game-prompt').textContent = `Разрежь ${colorText} ${shapeText} строго по пунктирной линии!`;
     },
 
     spawnShapes() {
@@ -59,79 +52,18 @@ const Level1 = {
         const placedRects = []; 
         
         const isMobile = window.innerWidth <= 768;
-        const shapeSize = isMobile ? 55 : 80;
+        const shapeSize = isMobile ? 75 : 105;
 
-        const targetCount = 3;
-
-        const bindSliceCheck = (el, onSliced) => {
-            el.addEventListener('mouseenter', (e) => {
-                if (!GameManager.isCutting || this.isLevelEnding || el.classList.contains('cut') || el.classList.contains('wrong')) return;
-                el.dataset.startX = e.clientX;
-                el.dataset.startY = e.clientY;
-                el.dataset.slicing = 'true';
-            });
-
-            el.addEventListener('mousemove', (e) => {
-                if (!GameManager.isCutting || this.isLevelEnding || el.classList.contains('cut') || el.classList.contains('wrong')) return;
-                if (el.dataset.slicing !== 'true') {
-                    el.dataset.startX = e.clientX;
-                    el.dataset.startY = e.clientY;
-                    el.dataset.slicing = 'true';
-                    return;
-                }
-
-                const dist = Math.hypot(e.clientX - parseFloat(el.dataset.startX), e.clientY - parseFloat(el.dataset.startY));
-                if (dist >= shapeSize * 0.3) {
-                    el.dataset.slicing = 'false';
-                    onSliced();
-                }
-            });
-
-            el.addEventListener('mouseleave', () => {
-                el.dataset.slicing = 'false';
-            });
-        };
-
-        if (!this.gameArea.dataset.touchBound) {
-            this.gameArea.dataset.touchBound = 'true';
-            this.gameArea.addEventListener('touchmove', (e) => {
-                if (!GameManager.isCutting || this.isLevelEnding) return;
-                const touch = e.touches[0];
-                const hitEl = document.elementFromPoint(touch.clientX, touch.clientY);
-                const shape = hitEl ? hitEl.closest('.shape') : null;
-
-                if (!shape || shape.classList.contains('cut') || shape.classList.contains('wrong')) return;
-
-                if (shape.dataset.slicing !== 'true') {
-                    shape.dataset.startX = touch.clientX;
-                    shape.dataset.startY = touch.clientY;
-                    shape.dataset.slicing = 'true';
-                    return;
-                }
-
-                const dist = Math.hypot(touch.clientX - parseFloat(shape.dataset.startX), touch.clientY - parseFloat(shape.dataset.startY));
-                if (dist >= shapeSize * 0.3) {
-                    shape.dataset.slicing = 'false';
-                    if (shape.dataset.isTarget === 'true') {
-                        this.handleTargetHit(shape);
-                    } else {
-                        this.handleDistractorHit(shape);
-                    }
-                }
-            }, { passive: true });
-        }
+        const targetCount = Math.floor(Math.random() * 4) + 2;
+        const distractorsCount = Math.floor(Math.random() * 2) + 3;
 
         for (let i = 0; i < targetCount; i++) {
             const el = ShapesFactory.createElement(this.targetType, this.targetColor, shapeSize);
-            el.dataset.hits = 0; 
             el.dataset.isTarget = 'true';
-
-            bindSliceCheck(el, () => this.handleTargetHit(el));
-
+            this.addGuideLine(el);
             this.placeShapeSmartly(el, areaWidth, areaHeight, shapeSize, placedRects);
         }
 
-        const distractorsCount = this.config.shapesCount - targetCount;
         for (let i = 0; i < distractorsCount; i++) {
             let type = ShapesFactory.getRandom(ShapesFactory.types);
             let color = ShapesFactory.getRandom(ShapesFactory.colors);
@@ -142,11 +74,199 @@ const Level1 = {
 
             const el = ShapesFactory.createElement(type, color, shapeSize);
             el.dataset.isTarget = 'false';
-
-            bindSliceCheck(el, () => this.handleDistractorHit(el));
-
+            this.addGuideLine(el);
             this.placeShapeSmartly(el, areaWidth, areaHeight, shapeSize, placedRects);
         }
+    },
+
+    addGuideLine(el) {
+        if (!el.dataset.vertices) return;
+        const vertices = JSON.parse(el.dataset.vertices);
+        const idx1 = Math.floor(Math.random() * vertices.length);
+        const idx2 = (idx1 + Math.floor(vertices.length / 2)) % vertices.length;
+
+        const v1a = vertices[idx1];
+        const v1b = vertices[(idx1 + 1) % vertices.length];
+        const v2a = vertices[idx2];
+        const v2b = vertices[(idx2 + 1) % vertices.length];
+
+        const p1 = { x: (v1a.x + v1b.x) / 2, y: (v1a.y + v1b.y) / 2 };
+        const p2 = { x: (v2a.x + v2b.x) / 2, y: (v2a.y + v2b.y) / 2 };
+
+        el.dataset.guideP1 = JSON.stringify(p1);
+        el.dataset.guideP2 = JSON.stringify(p2);
+
+        el.innerHTML = `
+            <svg viewBox="0 0 100 100" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none;">
+                <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" 
+                      stroke="#ffffff" stroke-width="5" stroke-dasharray="8,6" stroke-linecap="round" />
+            </svg>
+        `;
+    },
+
+    bindEvents() {
+        const resetShapeFlags = () => {
+            const shapes = this.gameArea.querySelectorAll('.shape');
+            shapes.forEach(el => {
+                delete el.dataset.passedStart;
+                delete el.dataset.passedEnd;
+            });
+        };
+
+        const distToLine = (px, py, x1, y1, x2, y2) => {
+            const len = Math.hypot(x2 - x1, y2 - y1);
+            if (len === 0) return Math.hypot(px - x1, py - y1);
+            return Math.abs((y2 - y1) * px - (x2 - x1) * py + x2 * y1 - y2 * x1) / len;
+        };
+
+        const processPoint = (clientX, clientY) => {
+            const shapes = this.gameArea.querySelectorAll('.shape:not(.cut):not(.wrong)');
+            shapes.forEach(el => {
+                if (!el.dataset.guideP1 || !el.dataset.guideP2) return;
+
+                const rect = el.getBoundingClientRect();
+                const p1Pct = JSON.parse(el.dataset.guideP1);
+                const p2Pct = JSON.parse(el.dataset.guideP2);
+
+                const target1 = {
+                    x: rect.left + (p1Pct.x / 100) * rect.width,
+                    y: rect.top + (p1Pct.y / 100) * rect.height
+                };
+                const target2 = {
+                    x: rect.left + (p2Pct.x / 100) * rect.width,
+                    y: rect.top + (p2Pct.y / 100) * rect.height
+                };
+
+                const endTolerance = rect.width * 0.14;
+                const corridorTolerance = rect.width * 0.18;
+
+                const isInsideBox = clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
+                if (isInsideBox && distToLine(clientX, clientY, target1.x, target1.y, target2.x, target2.y) > corridorTolerance) {
+                    delete el.dataset.passedStart;
+                    delete el.dataset.passedEnd;
+                    return;
+                }
+
+                if (Math.hypot(clientX - target1.x, clientY - target1.y) <= endTolerance) {
+                    el.dataset.passedStart = 'true';
+                }
+                if (Math.hypot(clientX - target2.x, clientY - target2.y) <= endTolerance) {
+                    el.dataset.passedEnd = 'true';
+                }
+
+                if (el.dataset.passedStart === 'true' && el.dataset.passedEnd === 'true') {
+                    delete el.dataset.passedStart;
+                    delete el.dataset.passedEnd;
+
+                    if (el.dataset.isTarget === 'true') {
+                        this.completeTargetSlice(el, p1Pct, p2Pct);
+                    } else {
+                        this.handleDistractorHit(el);
+                    }
+                }
+            });
+        };
+
+        this.gameArea.onmousedown = (e) => {
+            if (this.isLevelEnding) return;
+            GameManager.isCutting = true;
+            resetShapeFlags();
+            processPoint(e.clientX, e.clientY);
+            BladeEffect.start(e);
+        };
+        this.gameArea.onmousemove = (e) => {
+            if (!GameManager.isCutting || this.isLevelEnding) return;
+            BladeEffect.draw(e);
+            processPoint(e.clientX, e.clientY);
+        };
+        this.gameArea.onmouseup = () => {
+            if (!GameManager.isCutting || this.isLevelEnding) return;
+            GameManager.isCutting = false;
+            resetShapeFlags();
+            BladeEffect.stop();
+        };
+
+        if (!this.gameArea.dataset.touchBoundL1) {
+            this.gameArea.dataset.touchBoundL1 = 'true';
+            this.gameArea.addEventListener('touchstart', (e) => {
+                if (this.isLevelEnding) return;
+                const t = e.touches[0];
+                resetShapeFlags();
+                processPoint(t.clientX, t.clientY);
+            }, { passive: true });
+
+            this.gameArea.addEventListener('touchmove', (e) => {
+                if (!GameManager.isCutting || this.isLevelEnding) return;
+                const t = e.touches[0];
+                processPoint(t.clientX, t.clientY);
+            }, { passive: true });
+
+            this.gameArea.addEventListener('touchend', () => {
+                resetShapeFlags();
+            }, { passive: true });
+        }
+    },
+
+    completeTargetSlice(element, p1, p2) {
+        if (element.classList.contains('cut')) return;
+        element.classList.add('cut');
+        GameManager.addScore(this.config.pointsForCut);
+
+        const vertices = JSON.parse(element.dataset.vertices);
+        const [poly1, poly2] = ShapesFactory.slicePolygon(vertices, p1, p2);
+        this.shatterPolygon(element, poly1, poly2, p1, p2);
+
+        const remainingTargets = Array.from(this.gameArea.querySelectorAll('.shape')).filter(el => {
+            return el.dataset.isTarget === 'true' && !el.classList.contains('cut');
+        });
+
+        if (remainingTargets.length === 0) {
+            this.isLevelEnding = true;
+            setTimeout(() => {
+                GameManager.levelComplete();
+            }, 1000);
+        }
+    },
+
+    shatterPolygon(element, poly1, poly2, p1, p2) {
+        const rect = element.getBoundingClientRect();
+        const gameRect = this.gameArea.getBoundingClientRect();
+        const left = rect.left - gameRect.left;
+        const top = rect.top - gameRect.top;
+        const size = rect.width;
+        const color = element.dataset.color;
+
+        element.remove();
+
+        const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+        const normalX = -Math.sin(angle);
+        const normalY = Math.cos(angle);
+
+        [poly1, poly2].forEach((poly, idx) => {
+            if (poly.length < 3) return;
+            const piece = document.createElement('div');
+            piece.classList.add('slice-piece');
+            piece.style.width = `${size}px`;
+            piece.style.height = `${size}px`;
+            piece.style.left = `${left}px`;
+            piece.style.top = `${top}px`;
+            piece.style.backgroundColor = color;
+            piece.style.clipPath = ShapesFactory.verticesToClipPath(poly);
+
+            this.gameArea.appendChild(piece);
+
+            const dir = idx === 0 ? 1 : -1;
+            const offsetX = normalX * 45 * dir;
+            const offsetY = normalY * 45 * dir + 25;
+            const rotation = 18 * dir;
+
+            setTimeout(() => {
+                piece.classList.add('fly-away');
+                piece.style.transform = `translate(${offsetX}px, ${offsetY}px) rotate(${rotation}deg)`;
+            }, 30);
+
+            setTimeout(() => piece.remove(), 900);
+        });
     },
 
     placeShapeSmartly(el, maxX, maxY, size, placedRects) {
@@ -155,6 +275,7 @@ const Level1 = {
 
         while (!placed && attempts < 100) {
             attempts++;
+
             const x = Math.random() * (maxX - size);
             const y = Math.random() * (maxY - size);
             const rect = { x, y, w: size, h: size };
@@ -174,6 +295,7 @@ const Level1 = {
                 placedRects.push(rect);
                 placed = true;
             }
+        
         }
 
         if (!placed) {
@@ -183,126 +305,19 @@ const Level1 = {
         }
     },
 
-    bindEvents() {
-        this.gameArea.onmousedown = (e) => {
-            if (this.isLevelEnding) return;
-            GameManager.isCutting = true;
-            BladeEffect.start(e);
-        };
-        this.gameArea.onmousemove = (e) => {
-            if (GameManager.isCutting) BladeEffect.draw(e);
-        };
-        this.gameArea.onmouseup = (e) => {
-            if (!GameManager.isCutting || this.isLevelEnding) return;
-            GameManager.isCutting = false;
-            BladeEffect.stop();
-        };
-    },
-
-    handleTargetHit(element) {
-        if (element.classList.contains('cut') || this.isLevelEnding) return;
-
-        let currentHits = parseInt(element.dataset.hits) + 1;
-        element.dataset.hits = currentHits;
-
-        element.style.pointerEvents = 'none';
-        setTimeout(() => element.style.pointerEvents = 'auto', 300);
-
-        if (currentHits < this.cutsRequired) {
-            const progress = currentHits / this.cutsRequired; 
-            
-            element.style.opacity = 1 - (progress * 0.6); 
-            
-            const shadowColor = `rgba(231, 76, 60, ${0.6 + progress * 0.4})`;
-            const outlineFilter = `drop-shadow(0 0 2px ${shadowColor}) drop-shadow(0 0 4px ${shadowColor}) drop-shadow(0 0 6px ${shadowColor})`;
-            
-            element.style.transform = 'scale(0.9)';
-            element.style.filter = `${outlineFilter} brightness(1.5)`;
-            
-            setTimeout(() => {
-                element.style.transform = 'scale(1)';
-                element.style.filter = outlineFilter;
-            }, 200);
-            
-        } else {
-            element.classList.add('cut');
-            GameManager.addScore(this.config.pointsForCut);
-            this.shatterShape(element, this.cutsRequired);
-
-            const remainingTargets = Array.from(this.gameArea.querySelectorAll('.shape')).filter(el => {
-                return el.dataset.color === this.targetColor && el.dataset.type === this.targetType && !el.classList.contains('cut');
-            });
-
-            if (remainingTargets.length === 0) {
-                this.isLevelEnding = true;
-                setTimeout(() => {
-                    GameManager.levelComplete();
-                }, 1000);
-            }
-        }
-    },
-
     handleDistractorHit(element) {
         element.classList.add('wrong');
         GameManager.addScore(this.config.pointsForWrong);
-        
         element.style.pointerEvents = 'none';
         setTimeout(() => {
             element.classList.remove('wrong');
             element.style.pointerEvents = 'auto';
         }, 500);
     },
-
-    shatterShape(element, piecesCount) {
-        const rect = element.getBoundingClientRect();
-        const gameRect = this.gameArea.getBoundingClientRect();
-        const left = rect.left - gameRect.left;
-        const top = rect.top - gameRect.top;
-        const size = rect.width;
-
-        const shapeTypeClass = Array.from(element.classList).find(c => c !== 'shape' && c !== 'cut' && c !== 'wrong');
-        element.remove();
-
-        const pieceWidth = size / piecesCount;
-
-        for (let i = 0; i < piecesCount; i++) {
-            const wrapper = document.createElement('div');
-            wrapper.classList.add('slice-piece');
-            wrapper.style.width = `${pieceWidth}px`;
-            wrapper.style.height = `${size}px`;
-            wrapper.style.left = `${left + (i * pieceWidth)}px`; 
-            wrapper.style.top = `${top}px`;
-            wrapper.style.overflow = 'hidden';
-
-            const inner = document.createElement('div');
-            if (shapeTypeClass) inner.classList.add('shape', shapeTypeClass);
-            inner.style.width = `${size}px`;
-            inner.style.height = `${size}px`;
-            inner.style.left = `-${i * pieceWidth}px`; 
-            inner.style.top = `0px`;
-            inner.style.backgroundColor = this.pieceColors[i % this.pieceColors.length];
-            inner.style.pointerEvents = 'none'; 
-            
-            wrapper.appendChild(inner);
-            this.gameArea.appendChild(wrapper);
-
-            setTimeout(() => {
-                wrapper.classList.add('fly-away');
-                const centerIndex = (piecesCount - 1) / 2;
-                const offsetX = (i - centerIndex) * 50;   
-                const offsetY = (i % 2 === 0 ? -40 : 40); 
-                const rotation = (i - centerIndex) * 20;  
-                wrapper.style.transform = `translate(${offsetX}px, ${offsetY}px) rotate(${rotation}deg)`;
-            }, 50);
-
-            setTimeout(() => {
-                wrapper.remove();
-            }, 1000);
-        }
-    },
-
+    
     stop() {
         this.isLevelEnding = true;
+        delete this.gameArea.dataset.touchBoundL1;
         const oldShapes = this.gameArea.querySelectorAll('.shape, .slice-piece');
         oldShapes.forEach(shape => shape.remove());
     }

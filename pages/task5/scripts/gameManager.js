@@ -127,7 +127,6 @@ const GameManager = {
             alert(`${msg}\nВаш счет: ${this.score}. Переход на уровень ${this.currentLevel + 1}...`);
             this.startLevel(this.currentLevel + 1);
         } else {
-            // ФИНАЛ ИГРЫ
             this.isPlaying = false;
             this.isCutting = false;
             
@@ -163,7 +162,7 @@ const GameManager = {
         this.ui.screenRating.classList.remove('hidden');
         
         const tbody = document.getElementById('rating-list');
-        tbody.innerHTML = ''; // Очищаем старые данные
+        tbody.innerHTML = '';
         
         let leaderboard = JSON.parse(localStorage.getItem('cutShape_leaderboard')) || [];
         
