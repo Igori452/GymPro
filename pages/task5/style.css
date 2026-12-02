@@ -432,3 +432,157 @@ input[type="text"]:focus {
     animation: shake 0.4s ease-in-out;
     background-color: #e74c3c !important;
 }
+
+/* =========================================
+   МОБИЛЬНЫЙ АДАПТИВ И TOUCH-УПРАВЛЕНИЕ
+   ========================================= */
+
+/* Запрещаем скролл страницы и выделение при свайпах в игре */
+#game-area, .shape, #drop-zone {
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* Панель с экранными цифрами 0-9 для 3 уровня (на ПК скрыта, на мобилках/планшетах видна) */
+#mobile-numpad {
+    display: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 12px;
+    width: 100%;
+    max-width: 400px;
+}
+
+.numpad-btn {
+    width: 36px;
+    height: 40px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    border: 2px solid #3498db;
+    background-color: #ffffff;
+    color: #2c3e50;
+    border-radius: 8px;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 0.15s, transform 0.1s;
+}
+
+.numpad-btn:active {
+    background-color: #3498db;
+    color: #ffffff;
+    transform: scale(0.92);
+}
+
+/* Планшеты и смартфоны */
+@media (max-width: 768px) {
+    body {
+        align-items: flex-start;
+        padding: 8px;
+    }
+
+    #app {
+        width: 100%;
+        min-height: calc(100vh - 16px);
+        padding: 15px 12px;
+        border-radius: 15px;
+    }
+
+    h1 {
+        font-size: 1.8rem;
+    }
+
+    .subtitle {
+        font-size: 0.95rem;
+        margin-bottom: 18px;
+    }
+
+    .btn {
+        padding: 12px 20px;
+        font-size: 1rem;
+        margin: 5px;
+    }
+
+    /* Компактная шапка HUD */
+    .hud {
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+        font-size: 0.95rem;
+    }
+
+    .hud-stats {
+        gap: 12px;
+        font-size: 1rem;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .game-header {
+        margin-bottom: 10px;
+    }
+
+    #game-prompt {
+        font-size: 1.05rem;
+        padding: 8px;
+    }
+
+    #game-area {
+        height: 52vh;
+        min-height: 280px;
+    }
+
+    /* Адаптив нижней панели 3 уровня */
+    #bottom-panel {
+        flex-wrap: wrap;
+        gap: 10px;
+        height: auto;
+        margin-top: 10px;
+    }
+
+    .side-panel {
+        width: 45%;
+        font-size: 0.95rem;
+    }
+
+    #digit-value {
+        font-size: 2.5rem;
+    }
+
+    #result-text {
+        font-size: 1.1rem;
+    }
+
+    #drop-zone {
+        order: -1; /* Ставим окно разрезания выше подсказок */
+        width: 100%;
+        max-width: 260px;
+        height: 85px;
+        border-width: 3px;
+    }
+
+    #drop-zone p {
+        font-size: 1rem;
+    }
+
+    /* Показываем цифровую клавиатуру на сенсорных/узких экранах */
+    #mobile-numpad {
+        display: flex;
+    }
+
+    /* Таблица рейтинга */
+    .rating-table th, .rating-table td {
+        padding: 8px 10px;
+        font-size: 0.95rem;
+    }
+}
+
+/* Показываем цифровую панель на любых сенсорных устройствах (даже в альбомной ориентации) */
+@media (pointer: coarse) {
+    #mobile-numpad {
+        display: flex;
+    }
+}

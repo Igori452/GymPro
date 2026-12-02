@@ -74,17 +74,17 @@ const GameManager = {
             }
         }, 1000);
 
-        this.ui.gameArea.onmousedown = (e) => {
-            if (!this.isPlaying || e.button !== 0) return;
+        this.ui.gameArea.onpointerdown = (e) => {
+            if (!this.isPlaying || (e.pointerType === 'mouse' && e.button !== 0)) return;
             this.isCutting = true;
             if (levelNumber !== 3) BladeEffect.start(e); 
         };
 
-        this.ui.gameArea.onmousemove = (e) => {
+        this.ui.gameArea.onpointermove = (e) => {
             if (this.isCutting && levelNumber !== 3) BladeEffect.draw(e); 
         };
 
-        window.onmouseup = () => {
+        window.onpointerup = () => {
             this.isCutting = false;
             if (levelNumber !== 3) BladeEffect.stop(); 
         };

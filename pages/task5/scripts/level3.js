@@ -7,7 +7,8 @@ const Level3 = {
         pointsForCut: 30,
         pointsForWrongNumber: -10,
         pointsForWrongShape: -5,
-        pointsForMiss: -5    
+        pointsForMiss: -5,
+        useNumbers: true
     },
 
     colorNames: {
@@ -58,11 +59,38 @@ const Level3 = {
         document.getElementById('result-text').textContent = '';
         document.getElementById('result-text').classList.remove('show', 'error');
 
+        // Создаем мобильную клавиатуру 0-9, если цифры включены
+        this.setupMobileNumpad();
+
         this.generateTask();
         this.bindEvents(); 
 
         this.spawnTimer = setInterval(() => this.spawnShape(), this.config.spawnInterval);
         this.animate();
+    },
+
+    setupMobileNumpad() {
+        const bottomPanel = document.getElementById('bottom-panel');
+        let numpad = document.getElementById('mobile-numpad');
+
+        if (!this.config.useNumbers) {
+            if (numpad) numpad.remove();
+            return;
+        }
+
+        if (!numpad && bottomPanel) {
+            numpad = document.createElement('div');
+            numpad.id = 'mobile-numpad';
+            for (let i = 0; i <= 9; i++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'numpad-btn';
+                btn.textContent = i;
+                btn.addEventListener('click', () => this.handleNumberInput(i));
+                numpad.appendChild(btn);
+            }
+            bottomPanel.appendChild(numpad);
+        }
     },
 
     generateTask() {
@@ -75,13 +103,16 @@ const Level3 = {
         const colorText = this.colorNames[this.targetColor];
         const shapeText = this.shapeNames[this.targetType];
 
-        document.getElementById('game-prompt').textContent = `Лови ${colorText} ${shapeText}, тащи в окно и жми цифру!`;
+        const actionText = this.config.useNumbers ? ', тащи в окно и жми цифру!' : ' и тащи их в окно!';
+        document.getElementById('game-prompt').textContent = `Лови ${colorText} ${shapeText}${actionText}`;
     },
 
     spawnShape() {
         if (this.isLevelEnding || this.waitingForNumber) return;
 
-        const size = 70;
+        // На телефоне делаем фигуры меньше (52px вместо 70px)
+        const isMobile = window.innerWidth <= 768;
+        const size = isMobile ? 52 : 70;
         const maxX = this.gameArea.clientWidth - size;
         let x = 0;
         let isValidPosition = false;
@@ -127,7 +158,8 @@ const Level3 = {
         el.dataset.speed = this.config.baseFallSpeed + Math.random() * 1.0;
         el.dataset.isTarget = isTarget;
 
-        el.addEventListener('mousedown', (e) => {
+        // Используем pointerdown вместо mousedown — работает и для пальца, и для мыши
+        el.addEventListener('pointerdown', (e) => {
             if (this.isLevelEnding || this.waitingForNumber || this.currentShapeInZone) return;
             
             if (el.dataset.isTarget !== 'true') {
@@ -213,7 +245,7 @@ const Level3 = {
     bindEvents() {
         this.gameArea.oncontextmenu = (e) => e.preventDefault();
 
-        this.handleMouseMove = (e) => {
+        this.handlePointerMove = (e) => {
             if (!this.draggedShape) return;
             
             let newX = e.clientX - this.dragOffsetX;
@@ -229,7 +261,7 @@ const Level3 = {
             }
         };
 
-        this.handleMouseUp = (e) => {
+        this.handlePointerUp = (e) => {
             if (!this.draggedShape) return;
             
             this.dropZone.classList.remove('highlight');
@@ -256,31 +288,35 @@ const Level3 = {
         };
 
         this.keydownHandler = (e) => {
-            if (!this.waitingForNumber || !this.currentShapeInZone) return;
-            
             if (e.key >= '0' && e.key <= '9') {
-                if (parseInt(e.key) === this.requiredNumber) {
-                    this.processCut();
-                } else {
-                    this.dropZone.classList.add('error');
-                    setTimeout(() => this.dropZone.classList.remove('error'), 300);
-                    GameManager.addScore(this.config.pointsForWrongNumber);
-                    this.showResult("Не та цифра! " + this.config.pointsForWrongNumber, true);
-
-                    this.waitingForNumber = false;
-                    document.getElementById('digit-value').textContent = '';
-                    
-                    if (this.currentShapeInZone) {
-                        this.currentShapeInZone.remove();
-                        this.currentShapeInZone = null;
-                    }
-                }
+                this.handleNumberInput(parseInt(e.key));
             }
         };
 
-        window.addEventListener('mousemove', this.handleMouseMove);
-        window.addEventListener('mouseup', this.handleMouseUp);
+        window.addEventListener('pointermove', this.handlePointerMove);
+        window.addEventListener('pointerup', this.handlePointerUp);
         document.addEventListener('keydown', this.keydownHandler);
+    },
+
+    handleNumberInput(digit) {
+        if (!this.waitingForNumber || !this.currentShapeInZone) return;
+
+        if (digit === this.requiredNumber) {
+            this.processCut();
+        } else {
+            this.dropZone.classList.add('error');
+            setTimeout(() => this.dropZone.classList.remove('error'), 300);
+            GameManager.addScore(this.config.pointsForWrongNumber);
+            this.showResult("Не та цифра! " + this.config.pointsForWrongNumber, true);
+
+            this.waitingForNumber = false;
+            document.getElementById('digit-value').textContent = '';
+            
+            if (this.currentShapeInZone) {
+                this.currentShapeInZone.remove();
+                this.currentShapeInZone = null;
+            }
+        }
     },
 
     showResult(text, isError = false) {
@@ -320,9 +356,14 @@ const Level3 = {
         element.style.transform = 'translate(-50%, -50%)';
         element.style.zIndex = '10';
         element.style.pointerEvents = 'none';
+
+        // Если цифры отключены — разрезаем фигуру сразу
+        if (!this.config.useNumbers) {
+            this.processCut();
+            return;
+        }
         
         this.requiredNumber = Math.floor(Math.random() * 10);
-
         document.getElementById('digit-value').textContent = this.requiredNumber;
         document.getElementById('result-text').classList.remove('show');
         
@@ -393,8 +434,8 @@ const Level3 = {
         cancelAnimationFrame(this.animationFrameId);
         clearTimeout(this.resultTimeout);
         
-        window.removeEventListener('mousemove', this.handleMouseMove);
-        window.removeEventListener('mouseup', this.handleMouseUp);
+        window.removeEventListener('pointermove', this.handlePointerMove);
+        window.removeEventListener('pointerup', this.handleMouseUp);
         document.removeEventListener('keydown', this.keydownHandler);
 
         const oldElements = this.gameArea.querySelectorAll('.shape, .slice-piece');

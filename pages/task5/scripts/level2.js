@@ -6,7 +6,7 @@ const Level2 = {
         baseFallSpeed: 1.5,  
         pointsForCut: 15,
         pointsForWrong: -10,
-        pointsForMiss: -5    
+        pointsForMiss: -5,
     },
 
     colorNames: {
@@ -78,10 +78,12 @@ const Level2 = {
         };
     },
 
-    spawnShape() {
+       spawnShape() {
         if (this.isLevelEnding) return;
 
-        const size = 70 + Math.random() * 20; 
+        // На телефоне делаем фигуры меньше (50-62px вместо 70-90px)
+        const isMobile = window.innerWidth <= 768;
+        const size = isMobile ? (50 + Math.random() * 12) : (70 + Math.random() * 20); 
         
         const lanesCount = 4; 
         const laneWidth = this.gameArea.clientWidth / lanesCount;
@@ -126,7 +128,9 @@ const Level2 = {
         el.dataset.isTarget = isTarget;
         el.dataset.hits = 0;
         el.dataset.lane = chosenLane;
+        el.dataset.size = size;
 
+        // 1. Логика для мыши (ваша рабочая)
         el.addEventListener('mouseenter', (e) => {
             if (!GameManager.isCutting || this.isLevelEnding || el.classList.contains('cut') || el.classList.contains('wrong')) return;
             el.dataset.startX = e.clientX;
@@ -157,6 +161,37 @@ const Level2 = {
         el.addEventListener('mouseleave', () => {
             el.dataset.slicing = 'false';
         });
+
+        // 2. Слушатель пальца для телефона
+        if (!this.gameArea.dataset.touchBoundL2) {
+            this.gameArea.dataset.touchBoundL2 = 'true';
+            this.gameArea.addEventListener('touchmove', (e) => {
+                if (!GameManager.isCutting || this.isLevelEnding) return;
+                const touch = e.touches[0];
+                const hitEl = document.elementFromPoint(touch.clientX, touch.clientY);
+                const shape = hitEl ? hitEl.closest('.shape') : null;
+
+                if (!shape || shape.classList.contains('cut') || shape.classList.contains('wrong')) return;
+
+                if (shape.dataset.slicing !== 'true') {
+                    shape.dataset.startX = touch.clientX;
+                    shape.dataset.startY = touch.clientY;
+                    shape.dataset.slicing = 'true';
+                    return;
+                }
+
+                const shapeSize = parseFloat(shape.dataset.size) || size;
+                const dist = Math.hypot(touch.clientX - parseFloat(shape.dataset.startX), touch.clientY - parseFloat(shape.dataset.startY));
+                if (dist >= shapeSize * 0.3) {
+                    shape.dataset.slicing = 'false';
+                    if (shape.dataset.isTarget === 'true') {
+                        this.handleTargetHit(shape);
+                    } else {
+                        this.handleDistractorHit(shape);
+                    }
+                }
+            }, { passive: true });
+        }
 
         this.activeShapes.push(el);
         this.gameArea.appendChild(el);

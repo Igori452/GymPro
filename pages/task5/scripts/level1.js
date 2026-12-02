@@ -53,29 +53,29 @@ const Level1 = {
         document.getElementById('game-prompt').textContent = `Разрежь ${colorText} ${shapeText}. Каждую по ${this.cutsRequired} ${timesText}!`;
     },
 
-        spawnShapes() {
+    spawnShapes() {
         const areaWidth = this.gameArea.clientWidth;
         const areaHeight = this.gameArea.clientHeight;
         const placedRects = []; 
-        const shapeSize = 80;
+        
+        // На телефоне делаем фигуры меньше (55px вместо 80px)
+        const isMobile = window.innerWidth <= 768;
+        const shapeSize = isMobile ? 55 : 80;
 
         const targetCount = 3;
 
+        // Проверка прохождения 30% фигуры (для мыши + для пальца)
         const bindSliceCheck = (el, onSliced) => {
-            el.dataset.hitThisPass = 'false';
-
+            // 1. Логика для мыши (ваша рабочая)
             el.addEventListener('mouseenter', (e) => {
                 if (!GameManager.isCutting || this.isLevelEnding || el.classList.contains('cut') || el.classList.contains('wrong')) return;
                 el.dataset.startX = e.clientX;
                 el.dataset.startY = e.clientY;
                 el.dataset.slicing = 'true';
-                el.dataset.hitThisPass = 'false';
             });
 
             el.addEventListener('mousemove', (e) => {
                 if (!GameManager.isCutting || this.isLevelEnding || el.classList.contains('cut') || el.classList.contains('wrong')) return;
-                if (el.dataset.hitThisPass === 'true') return;
-
                 if (el.dataset.slicing !== 'true') {
                     el.dataset.startX = e.clientX;
                     el.dataset.startY = e.clientY;
@@ -86,20 +86,49 @@ const Level1 = {
                 const dist = Math.hypot(e.clientX - parseFloat(el.dataset.startX), e.clientY - parseFloat(el.dataset.startY));
                 if (dist >= shapeSize * 0.3) {
                     el.dataset.slicing = 'false';
-                    el.dataset.hitThisPass = 'true';
                     onSliced();
                 }
             });
 
             el.addEventListener('mouseleave', () => {
                 el.dataset.slicing = 'false';
-                el.dataset.hitThisPass = 'false';
             });
         };
+
+        // 2. Добавляем один общий слушатель пальца на gameArea (не трогая bindEvents)
+        if (!this.gameArea.dataset.touchBound) {
+            this.gameArea.dataset.touchBound = 'true';
+            this.gameArea.addEventListener('touchmove', (e) => {
+                if (!GameManager.isCutting || this.isLevelEnding) return;
+                const touch = e.touches[0];
+                const hitEl = document.elementFromPoint(touch.clientX, touch.clientY);
+                const shape = hitEl ? hitEl.closest('.shape') : null;
+
+                if (!shape || shape.classList.contains('cut') || shape.classList.contains('wrong')) return;
+
+                if (shape.dataset.slicing !== 'true') {
+                    shape.dataset.startX = touch.clientX;
+                    shape.dataset.startY = touch.clientY;
+                    shape.dataset.slicing = 'true';
+                    return;
+                }
+
+                const dist = Math.hypot(touch.clientX - parseFloat(shape.dataset.startX), touch.clientY - parseFloat(shape.dataset.startY));
+                if (dist >= shapeSize * 0.3) {
+                    shape.dataset.slicing = 'false';
+                    if (shape.dataset.isTarget === 'true') {
+                        this.handleTargetHit(shape);
+                    } else {
+                        this.handleDistractorHit(shape);
+                    }
+                }
+            }, { passive: true });
+        }
 
         for (let i = 0; i < targetCount; i++) {
             const el = ShapesFactory.createElement(this.targetType, this.targetColor, shapeSize);
             el.dataset.hits = 0; 
+            el.dataset.isTarget = 'true';
 
             bindSliceCheck(el, () => this.handleTargetHit(el));
 
@@ -116,13 +145,13 @@ const Level1 = {
             }
 
             const el = ShapesFactory.createElement(type, color, shapeSize);
+            el.dataset.isTarget = 'false';
 
             bindSliceCheck(el, () => this.handleDistractorHit(el));
 
             this.placeShapeSmartly(el, areaWidth, areaHeight, shapeSize, placedRects);
         }
     },
-
 
     placeShapeSmartly(el, maxX, maxY, size, placedRects) {
         let placed = false;
