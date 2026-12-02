@@ -470,6 +470,37 @@ input[type="text"]:focus {
     transform: scale(0.92);
 }
 
+.rules-box {
+    background-color: #f8f9fa;
+    border: 2px dashed #bdc3c7;
+    border-radius: 15px;
+    padding: 15px 20px;
+    margin-bottom: 22px;
+    max-width: 560px;
+    width: 100%;
+    text-align: left;
+}
+
+.rules-box h3 {
+    font-size: 1.1rem;
+    color: #2c3e50;
+    margin-bottom: 8px;
+    text-align: center;
+}
+
+.rules-box ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rules-box li {
+    font-size: 0.95rem;
+    color: #555;
+    line-height: 1.35;
+}
+
 @media (max-width: 768px) {
     body {
         align-items: flex-start;
@@ -566,6 +597,15 @@ input[type="text"]:focus {
     .rating-table th, .rating-table td {
         padding: 8px 10px;
         font-size: 0.95rem;
+    }
+
+    .rules-box {
+        padding: 12px 14px;
+        margin-bottom: 15px;
+    }
+
+    .rules-box li {
+        font-size: 0.88rem;
     }
 }
 
