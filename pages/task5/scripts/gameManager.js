@@ -1,28 +1,34 @@
 // scripts/gameManager.js
 const GameManager = {
     score: 0,
+    scoreAtLevelStart: 0, // Запоминаем счет перед началом уровня
     timeLeft: 0,
     timerInterval: null,
     isPlaying: false,
     isCutting: false,
     currentLevel: 1,
+    playerName: "",
 
     ui: {
         screenMenu: document.getElementById('screen-menu'),
         screenGame: document.getElementById('screen-game'),
+        screenRating: document.getElementById('screen-rating'),
         hudScore: document.getElementById('hud-score'),
         hudTimer: document.getElementById('hud-timer'),
         hudLevel: document.getElementById('hud-level'),
-        gameArea: document.getElementById('game-area')
+        gameArea: document.getElementById('game-area'),
+        btnSkip: document.getElementById('btn-skip')
     },
 
     start(playerName) {
         this.score = 0;
+        this.playerName = playerName;
         this.currentLevel = 1;
         this.ui.hudScore.textContent = this.score;
         document.getElementById('hud-player-name').textContent = `Игрок: ${playerName}`;
         
         this.ui.screenMenu.classList.add('hidden');
+        this.ui.screenRating.classList.add('hidden');
         this.ui.screenGame.classList.remove('hidden');
         
         this.startLevel(1);
@@ -30,6 +36,7 @@ const GameManager = {
 
     startLevel(levelNumber) {
         this.currentLevel = levelNumber;
+        this.scoreAtLevelStart = this.score;
         this.ui.hudLevel.textContent = levelNumber;
         this.isPlaying = true;
         this.isCutting = false;
@@ -40,39 +47,58 @@ const GameManager = {
         } else if (levelNumber === 2) {
             this.timeLeft = Level2.config.timeLimit;
             Level2.init(this.ui.gameArea);
+        } else if (levelNumber === 3) {
+            this.timeLeft = Level3.config.timeLimit;
+            Level3.init(this.ui.gameArea);
+        }
+
+        const bottomPanel = document.getElementById('bottom-panel');
+        if (levelNumber === 3) {
+            bottomPanel.classList.remove('hidden');
+        } else {
+            bottomPanel.classList.add('hidden');
         }
 
         this.updateTimerDisplay();
-        BladeEffect.init('cut-canvas');
+        
+        if (levelNumber !== 3) {
+            BladeEffect.init('cut-canvas');
+        }
 
         clearInterval(this.timerInterval);
         this.timerInterval = setInterval(() => {
             this.timeLeft--;
             this.updateTimerDisplay();
-            
             if (this.timeLeft <= 0) {
-                if (this.currentLevel === 2) {
-                    this.levelComplete();
-                } else {
-                    this.gameOver();
-                }
+                this.levelComplete();
             }
         }, 1000);
 
-              this.ui.gameArea.onmousedown = (e) => {
-            if (!this.isPlaying) return;
+        this.ui.gameArea.onmousedown = (e) => {
+            if (!this.isPlaying || e.button !== 0) return;
             this.isCutting = true;
-            BladeEffect.start(e); 
+            if (levelNumber !== 3) BladeEffect.start(e); 
         };
 
         this.ui.gameArea.onmousemove = (e) => {
-            if (this.isCutting) BladeEffect.draw(e); 
+            if (this.isCutting && levelNumber !== 3) BladeEffect.draw(e); 
         };
 
         window.onmouseup = () => {
             this.isCutting = false;
-            BladeEffect.stop(); 
+            if (levelNumber !== 3) BladeEffect.stop(); 
         };
+    },
+
+    skipLevel() {
+        if (!this.isPlaying) return;
+        
+        if (confirm("Вы уверены? Очки, заработанные на этом уровне, будут аннулированы!")) {
+            this.score = this.scoreAtLevelStart;
+            this.ui.hudScore.textContent = this.score;
+            
+            this.levelComplete(true); 
+        }
     },
 
     addScore(points) {
@@ -89,38 +115,71 @@ const GameManager = {
         else this.ui.hudTimer.style.color = '#333';
     },
 
-     levelComplete() {
+    levelComplete(isSkipped = false) {
         clearInterval(this.timerInterval);
         
         if (this.currentLevel === 1) Level1.stop();
         if (this.currentLevel === 2) Level2.stop();
         if (this.currentLevel === 3) Level3.stop();
 
-        if (this.currentLevel === 1) {
-            alert(`Уровень 1 пройден! Ваш счет: ${this.score}. Приготовьтесь ко 2 уровню!`);
-            this.startLevel(2);
-        } else if (this.currentLevel === 2) {
-            alert(`Уровень 2 пройден! Ваш счет: ${this.score}. Приготовьтесь к финальному 3 уровню!`);
-            this.startLevel(3);
+        if (this.currentLevel < 3) {
+            const msg = isSkipped ? "Уровень пропущен. Очки аннулированы." : "Уровень пройден!";
+            alert(`${msg}\nВаш счет: ${this.score}. Переход на уровень ${this.currentLevel + 1}...`);
+            this.startLevel(this.currentLevel + 1);
         } else {
+            // ФИНАЛ ИГРЫ
             this.isPlaying = false;
             this.isCutting = false;
-            alert(`Поздравляем! Вы прошли игру! Ваш итоговый счет: ${this.score}`);
-            this.ui.screenGame.classList.add('hidden');
-            this.ui.screenMenu.classList.remove('hidden');
+            
+            this.saveScoreToLeaderboard();
+            
+            alert(`Поздравляем! Вы прошли игру!\nВаш итоговый счет: ${this.score}`);
+            
+            this.showLeaderboard();
         }
     },
 
     gameOver() {
-        clearInterval(this.timerInterval);
-        this.isPlaying = false;
-        this.isCutting = false;
-        
-        if (this.currentLevel === 1) Level1.stop ? Level1.stop() : null;
-        if (this.currentLevel === 2) Level2.stop();
+        this.levelComplete();
+    },
 
-        alert(`Время вышло! Ваш итоговый счет: ${this.score}`);
+    saveScoreToLeaderboard() {
+        let leaderboard = JSON.parse(localStorage.getItem('cutShape_leaderboard')) || [];
+        
+        leaderboard.push({
+            name: this.playerName,
+            score: this.score,
+            date: new Date().toLocaleDateString()
+        });
+
+        leaderboard.sort((a, b) => b.score - a.score);
+        leaderboard = leaderboard.slice(0, 10);
+        
+        localStorage.setItem('cutShape_leaderboard', JSON.stringify(leaderboard));
+    },
+
+    showLeaderboard() {
         this.ui.screenGame.classList.add('hidden');
-        this.ui.screenMenu.classList.remove('hidden');
+        this.ui.screenRating.classList.remove('hidden');
+        
+        const tbody = document.getElementById('rating-list');
+        tbody.innerHTML = ''; // Очищаем старые данные
+        
+        let leaderboard = JSON.parse(localStorage.getItem('cutShape_leaderboard')) || [];
+        
+        if (leaderboard.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;">Пока нет результатов</td></tr>';
+            return;
+        }
+
+        leaderboard.forEach((entry, index) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${index + 1}</td>
+                <td>${entry.name}</td>
+                <td>${entry.score}</td>
+            `;
+            tbody.appendChild(tr);
+        });
     }
 };

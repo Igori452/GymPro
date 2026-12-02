@@ -6,6 +6,7 @@ const BladeEffect = {
     lastX: 0,
     lastY: 0,
     isDrawing: false,
+    animationFrameId: null,
 
     init(canvasId) {
         this.canvas = document.getElementById(canvasId);
@@ -14,8 +15,14 @@ const BladeEffect = {
             return;
         }
         this.ctx = this.canvas.getContext('2d');
+        this.points = [];
+        this.isDrawing = false;
         this.resize();
-        window.addEventListener('resize', () => this.resize());
+
+        if (this.animationFrameId) {
+            cancelAnimationFrame(this.animationFrameId);
+        }
+
         this.update();
     },
 
@@ -63,7 +70,7 @@ const BladeEffect = {
         if (!this.ctx) return;
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         if (this.points.length === 0 && !this.isDrawing) {
-            requestAnimationFrame(() => this.update());
+            this.animationFrameId = requestAnimationFrame(() => this.update());
             return;
         }
         this.ctx.lineCap = 'round';
@@ -84,6 +91,8 @@ const BladeEffect = {
                 this.points.splice(i, 1);
             }
         }
-        requestAnimationFrame(() => this.update());
+        this.animationFrameId = requestAnimationFrame(() => this.update());
     }
 };
+
+window.addEventListener('resize', () => BladeEffect.resize());

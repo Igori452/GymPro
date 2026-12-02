@@ -21,7 +21,7 @@
 
             <div class="menu-buttons">
                 <button id="btn-start" class="btn primary">Начать игру</button>
-                <button id="btn-rating" class="btn secondary">Таблица рейтинга</button>
+                <button id="btn-show-rating" class="btn secondary">Таблица рейтинга</button>
             </div>
         </section>
 
@@ -33,7 +33,10 @@
                     <span>Время: <span id="hud-timer">60</span>с</span>
                     <span>Счет: <span id="hud-score">0</span></span>
                 </div>
-                <button id="btn-exit" class="btn small">Выйти</button>
+                <div class="hud-buttons">
+                    <button id="btn-skip" class="btn small warning">Пропустить</button>
+                    <button id="btn-exit" class="btn small danger">Выйти</button>
+                </div>
             </div>
             
             <div class="game-header">
@@ -43,10 +46,37 @@
             <div id="game-area" class="game-area">
                 <canvas id="cut-canvas"></canvas>
             </div>
+            
+            <div id="bottom-panel" class="hidden">
+                <div id="left-panel" class="side-panel">
+                    <span id="digit-hint">Нажми цифру:</span>
+                    <span id="digit-value"></span>
+                </div>
+                
+                <div id="drop-zone">
+                    <p>Окно разрезания</p>
+                </div>
+
+                <div id="right-panel" class="side-panel">
+                    <span id="result-text"></span>
+                </div>
+            </div>
         </section>
 
         <section id="screen-rating" class="screen hidden">
             <h1>Таблица рейтинга</h1>
+            <div class="rating-container">
+                <table class="rating-table">
+                    <thead>
+                        <tr>
+                            <th>Место</th>
+                            <th>Имя</th>
+                            <th>Очки</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rating-list"></tbody>
+                </table>
+            </div>
             <button id="btn-back-menu" class="btn primary">Назад в меню</button>
         </section>
     </div>

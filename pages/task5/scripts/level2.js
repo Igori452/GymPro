@@ -127,14 +127,35 @@ const Level2 = {
         el.dataset.hits = 0;
         el.dataset.lane = chosenLane;
 
-        el.addEventListener('mouseenter', () => {
-            if (GameManager.isCutting && !this.isLevelEnding && !el.classList.contains('cut') && !el.classList.contains('wrong')) {
+        el.addEventListener('mouseenter', (e) => {
+            if (!GameManager.isCutting || this.isLevelEnding || el.classList.contains('cut') || el.classList.contains('wrong')) return;
+            el.dataset.startX = e.clientX;
+            el.dataset.startY = e.clientY;
+            el.dataset.slicing = 'true';
+        });
+
+        el.addEventListener('mousemove', (e) => {
+            if (!GameManager.isCutting || this.isLevelEnding || el.classList.contains('cut') || el.classList.contains('wrong')) return;
+            if (el.dataset.slicing !== 'true') {
+                el.dataset.startX = e.clientX;
+                el.dataset.startY = e.clientY;
+                el.dataset.slicing = 'true';
+                return;
+            }
+
+            const dist = Math.hypot(e.clientX - parseFloat(el.dataset.startX), e.clientY - parseFloat(el.dataset.startY));
+            if (dist >= size * 0.3) {
+                el.dataset.slicing = 'false';
                 if (isTarget) {
                     this.handleTargetHit(el);
                 } else {
                     this.handleDistractorHit(el);
                 }
             }
+        });
+
+        el.addEventListener('mouseleave', () => {
+            el.dataset.slicing = 'false';
         });
 
         this.activeShapes.push(el);

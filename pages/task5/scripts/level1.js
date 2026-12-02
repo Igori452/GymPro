@@ -53,7 +53,7 @@ const Level1 = {
         document.getElementById('game-prompt').textContent = `Разрежь ${colorText} ${shapeText}. Каждую по ${this.cutsRequired} ${timesText}!`;
     },
 
-    spawnShapes() {
+        spawnShapes() {
         const areaWidth = this.gameArea.clientWidth;
         const areaHeight = this.gameArea.clientHeight;
         const placedRects = []; 
@@ -61,16 +61,47 @@ const Level1 = {
 
         const targetCount = 3;
 
-        for (let i = 0; i < targetCount; i++) {
-            const el = ShapesFactory.createElement(this.targetType, this.targetColor, shapeSize);
-            
-            el.dataset.hits = 0; 
+        const bindSliceCheck = (el, onSliced) => {
+            el.dataset.hitThisPass = 'false';
 
-            el.addEventListener('mouseenter', () => {
-                if (GameManager.isCutting && !this.isLevelEnding && !el.classList.contains('cut')) {
-                    this.handleTargetHit(el);
+            el.addEventListener('mouseenter', (e) => {
+                if (!GameManager.isCutting || this.isLevelEnding || el.classList.contains('cut') || el.classList.contains('wrong')) return;
+                el.dataset.startX = e.clientX;
+                el.dataset.startY = e.clientY;
+                el.dataset.slicing = 'true';
+                el.dataset.hitThisPass = 'false';
+            });
+
+            el.addEventListener('mousemove', (e) => {
+                if (!GameManager.isCutting || this.isLevelEnding || el.classList.contains('cut') || el.classList.contains('wrong')) return;
+                if (el.dataset.hitThisPass === 'true') return;
+
+                if (el.dataset.slicing !== 'true') {
+                    el.dataset.startX = e.clientX;
+                    el.dataset.startY = e.clientY;
+                    el.dataset.slicing = 'true';
+                    return;
+                }
+
+                const dist = Math.hypot(e.clientX - parseFloat(el.dataset.startX), e.clientY - parseFloat(el.dataset.startY));
+                if (dist >= shapeSize * 0.3) {
+                    el.dataset.slicing = 'false';
+                    el.dataset.hitThisPass = 'true';
+                    onSliced();
                 }
             });
+
+            el.addEventListener('mouseleave', () => {
+                el.dataset.slicing = 'false';
+                el.dataset.hitThisPass = 'false';
+            });
+        };
+
+        for (let i = 0; i < targetCount; i++) {
+            const el = ShapesFactory.createElement(this.targetType, this.targetColor, shapeSize);
+            el.dataset.hits = 0; 
+
+            bindSliceCheck(el, () => this.handleTargetHit(el));
 
             this.placeShapeSmartly(el, areaWidth, areaHeight, shapeSize, placedRects);
         }
@@ -85,16 +116,13 @@ const Level1 = {
             }
 
             const el = ShapesFactory.createElement(type, color, shapeSize);
-            
-            el.addEventListener('mouseenter', () => {
-                if (GameManager.isCutting && !this.isLevelEnding && !el.classList.contains('wrong') && !el.classList.contains('cut')) {
-                    this.handleDistractorHit(el);
-                }
-            });
+
+            bindSliceCheck(el, () => this.handleDistractorHit(el));
 
             this.placeShapeSmartly(el, areaWidth, areaHeight, shapeSize, placedRects);
         }
     },
+
 
     placeShapeSmartly(el, maxX, maxY, size, placedRects) {
         let placed = false;
