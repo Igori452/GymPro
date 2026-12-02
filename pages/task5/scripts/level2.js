@@ -81,7 +81,6 @@ const Level2 = {
        spawnShape() {
         if (this.isLevelEnding) return;
 
-        // На телефоне делаем фигуры меньше (50-62px вместо 70-90px)
         const isMobile = window.innerWidth <= 768;
         const size = isMobile ? (50 + Math.random() * 12) : (70 + Math.random() * 20); 
         
@@ -130,7 +129,6 @@ const Level2 = {
         el.dataset.lane = chosenLane;
         el.dataset.size = size;
 
-        // 1. Логика для мыши (ваша рабочая)
         el.addEventListener('mouseenter', (e) => {
             if (!GameManager.isCutting || this.isLevelEnding || el.classList.contains('cut') || el.classList.contains('wrong')) return;
             el.dataset.startX = e.clientX;
@@ -162,7 +160,6 @@ const Level2 = {
             el.dataset.slicing = 'false';
         });
 
-        // 2. Слушатель пальца для телефона
         if (!this.gameArea.dataset.touchBoundL2) {
             this.gameArea.dataset.touchBoundL2 = 'true';
             this.gameArea.addEventListener('touchmove', (e) => {

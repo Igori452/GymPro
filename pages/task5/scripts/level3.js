@@ -59,7 +59,6 @@ const Level3 = {
         document.getElementById('result-text').textContent = '';
         document.getElementById('result-text').classList.remove('show', 'error');
 
-        // Создаем мобильную клавиатуру 0-9, если цифры включены
         this.setupMobileNumpad();
 
         this.generateTask();
@@ -110,7 +109,6 @@ const Level3 = {
     spawnShape() {
         if (this.isLevelEnding || this.waitingForNumber) return;
 
-        // На телефоне делаем фигуры меньше (52px вместо 70px)
         const isMobile = window.innerWidth <= 768;
         const size = isMobile ? 52 : 70;
         const maxX = this.gameArea.clientWidth - size;
@@ -158,7 +156,6 @@ const Level3 = {
         el.dataset.speed = this.config.baseFallSpeed + Math.random() * 1.0;
         el.dataset.isTarget = isTarget;
 
-        // Используем pointerdown вместо mousedown — работает и для пальца, и для мыши
         el.addEventListener('pointerdown', (e) => {
             if (this.isLevelEnding || this.waitingForNumber || this.currentShapeInZone) return;
             
@@ -357,7 +354,6 @@ const Level3 = {
         element.style.zIndex = '10';
         element.style.pointerEvents = 'none';
 
-        // Если цифры отключены — разрезаем фигуру сразу
         if (!this.config.useNumbers) {
             this.processCut();
             return;

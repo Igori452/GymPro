@@ -1,7 +1,7 @@
 // scripts/gameManager.js
 const GameManager = {
     score: 0,
-    scoreAtLevelStart: 0, // Запоминаем счет перед началом уровня
+    scoreAtLevelStart: 0,
     timeLeft: 0,
     timerInterval: null,
     isPlaying: false,

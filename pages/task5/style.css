@@ -433,11 +433,6 @@ input[type="text"]:focus {
     background-color: #e74c3c !important;
 }
 
-/* =========================================
-   МОБИЛЬНЫЙ АДАПТИВ И TOUCH-УПРАВЛЕНИЕ
-   ========================================= */
-
-/* Запрещаем скролл страницы и выделение при свайпах в игре */
 #game-area, .shape, #drop-zone {
     touch-action: none;
     -webkit-user-select: none;
@@ -445,7 +440,6 @@ input[type="text"]:focus {
     -webkit-touch-callout: none;
 }
 
-/* Панель с экранными цифрами 0-9 для 3 уровня (на ПК скрыта, на мобилках/планшетах видна) */
 #mobile-numpad {
     display: none;
     flex-wrap: wrap;
@@ -476,7 +470,6 @@ input[type="text"]:focus {
     transform: scale(0.92);
 }
 
-/* Планшеты и смартфоны */
 @media (max-width: 768px) {
     body {
         align-items: flex-start;
@@ -505,7 +498,6 @@ input[type="text"]:focus {
         margin: 5px;
     }
 
-    /* Компактная шапка HUD */
     .hud {
         flex-direction: column;
         gap: 8px;
@@ -535,7 +527,6 @@ input[type="text"]:focus {
         min-height: 280px;
     }
 
-    /* Адаптив нижней панели 3 уровня */
     #bottom-panel {
         flex-wrap: wrap;
         gap: 10px;
@@ -557,7 +548,7 @@ input[type="text"]:focus {
     }
 
     #drop-zone {
-        order: -1; /* Ставим окно разрезания выше подсказок */
+        order: -1;
         width: 100%;
         max-width: 260px;
         height: 85px;
@@ -568,19 +559,16 @@ input[type="text"]:focus {
         font-size: 1rem;
     }
 
-    /* Показываем цифровую клавиатуру на сенсорных/узких экранах */
     #mobile-numpad {
         display: flex;
     }
 
-    /* Таблица рейтинга */
     .rating-table th, .rating-table td {
         padding: 8px 10px;
         font-size: 0.95rem;
     }
 }
 
-/* Показываем цифровую панель на любых сенсорных устройствах (даже в альбомной ориентации) */
 @media (pointer: coarse) {
     #mobile-numpad {
         display: flex;

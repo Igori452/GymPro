@@ -58,15 +58,12 @@ const Level1 = {
         const areaHeight = this.gameArea.clientHeight;
         const placedRects = []; 
         
-        // На телефоне делаем фигуры меньше (55px вместо 80px)
         const isMobile = window.innerWidth <= 768;
         const shapeSize = isMobile ? 55 : 80;
 
         const targetCount = 3;
 
-        // Проверка прохождения 30% фигуры (для мыши + для пальца)
         const bindSliceCheck = (el, onSliced) => {
-            // 1. Логика для мыши (ваша рабочая)
             el.addEventListener('mouseenter', (e) => {
                 if (!GameManager.isCutting || this.isLevelEnding || el.classList.contains('cut') || el.classList.contains('wrong')) return;
                 el.dataset.startX = e.clientX;
@@ -95,7 +92,6 @@ const Level1 = {
             });
         };
 
-        // 2. Добавляем один общий слушатель пальца на gameArea (не трогая bindEvents)
         if (!this.gameArea.dataset.touchBound) {
             this.gameArea.dataset.touchBound = 'true';
             this.gameArea.addEventListener('touchmove', (e) => {
