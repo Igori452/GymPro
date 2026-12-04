@@ -11,7 +11,6 @@ const BladeEffect = {
     init(canvasId) {
         this.canvas = document.getElementById(canvasId);
         if (!this.canvas) {
-            console.error("ОШИБКА: Canvas с id='" + canvasId + "' не найден в HTML!");
             return;
         }
         this.ctx = this.canvas.getContext('2d');

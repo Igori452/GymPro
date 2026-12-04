@@ -73,7 +73,5 @@ document.addEventListener('DOMContentLoaded', () => {
             GameManager.ui.screenGame.classList.add('hidden');
             GameManager.ui.screenMenu.classList.remove('hidden');
         });
-    } else {
-        console.warn('Проверь index.html: не найдена кнопка id="btn-back-menu"');
     }
 });
