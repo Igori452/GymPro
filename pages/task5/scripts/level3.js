@@ -3,7 +3,7 @@ const Level3 = {
     config: {
         timeLimit: 60,
         spawnInterval: 1500, 
-        baseFallSpeed: 1.5,  
+        baseFallSpeed: 100,
         pointsForCut: 35,
         pointsForWrongShape: -5,
         pointsForMiss: -5    
@@ -20,6 +20,7 @@ const Level3 = {
 
     targetColor: null,
     targetType: null,
+    targetCutsCount: 2,
     isLevelEnding: false,
     gameArea: null,
     dropZone: null,
@@ -27,6 +28,7 @@ const Level3 = {
     activeShapes: [], 
     spawnTimer: null,
     animationFrameId: null,
+    lastFrameTime: null,
     
     draggedShape: null,
     dragOffsetX: 0,
@@ -36,6 +38,9 @@ const Level3 = {
     cutLines: [],
     waitingForSlice: false,
     isSlicingInZone: false,
+    hasCutInCurrentSwipe: false,
+    prevSlicePt: null,
+    polyEntryPt: null,
 
     init(gameArea) {
         this.isLevelEnding = false;
@@ -45,7 +50,11 @@ const Level3 = {
         this.currentShapeInZone = null;
         this.waitingForSlice = false;
         this.isSlicingInZone = false;
+        this.hasCutInCurrentSwipe = false;
+        this.prevSlicePt = null;
+        this.polyEntryPt = null;
         this.cutLines = [];
+        this.lastFrameTime = null;
 
         const screenGame = document.getElementById('screen-game');
         if (screenGame) screenGame.classList.add('level3-layout');
@@ -70,7 +79,7 @@ const Level3 = {
         this.bindEvents(); 
 
         this.spawnTimer = setInterval(() => this.spawnShape(), this.config.spawnInterval);
-        this.animate();
+        this.animationFrameId = requestAnimationFrame((ts) => this.animate(ts));
     },
 
     generateTask() {
@@ -79,11 +88,13 @@ const Level3 = {
         
         this.targetColor = ShapesFactory.getRandom(colorsKeys);
         this.targetType = ShapesFactory.getRandom(shapesKeys);
+        this.targetCutsCount = ShapesFactory.getRandom([2, 3, 4]);
 
         const colorText = this.colorNames[this.targetColor];
         const shapeText = this.shapeNames[this.targetType];
 
-        document.getElementById('game-prompt').textContent = `Лови ${colorText} ${shapeText}, тащи в окно и разрезай по линиям!`;
+        document.getElementById('game-prompt').textContent = 
+            `Лови ${colorText} ${shapeText}, тащи в окно и разрежь ${this.targetCutsCount} раза!`;
     },
 
     spawnShape() {
@@ -133,7 +144,7 @@ const Level3 = {
         el.style.left = `${x}px`;
         el.style.top = `-${size}px`; 
         
-        el.dataset.speed = this.config.baseFallSpeed + Math.random() * 1.0;
+        el.dataset.speed = this.config.baseFallSpeed + Math.random() * 55;
         el.dataset.isTarget = isTarget;
 
         el.addEventListener('pointerdown', (e) => {
@@ -155,11 +166,15 @@ const Level3 = {
         this.gameArea.appendChild(el);
     },
 
-    animate() {
+    animate(timestamp) {
         if (this.isLevelEnding) return;
 
+        if (!this.lastFrameTime) this.lastFrameTime = timestamp;
+        const deltaTime = Math.min((timestamp - this.lastFrameTime) / 1000, 0.1);
+        this.lastFrameTime = timestamp;
+
         if (this.waitingForSlice) {
-            this.animationFrameId = requestAnimationFrame(() => this.animate());
+            this.animationFrameId = requestAnimationFrame((ts) => this.animate(ts));
             return;
         }
 
@@ -170,7 +185,6 @@ const Level3 = {
 
         for (let i = this.activeShapes.length - 1; i >= 0; i--) {
             const el = this.activeShapes[i];
-            
             if (el === this.draggedShape) continue;
 
             let currentTop = parseFloat(el.style.top);
@@ -194,7 +208,7 @@ const Level3 = {
                 }
             }
             
-            currentTop += speed;
+            currentTop += speed * deltaTime;
             el.style.top = `${currentTop}px`;
 
             if (currentTop > areaHeight) {
@@ -205,7 +219,7 @@ const Level3 = {
                 this.activeShapes.splice(i, 1);
             }
         }
-        this.animationFrameId = requestAnimationFrame(() => this.animate());
+        this.animationFrameId = requestAnimationFrame((ts) => this.animate(ts));
     },
 
     startDragging(element, e) {
@@ -225,8 +239,25 @@ const Level3 = {
         element.style.cursor = 'grabbing';
     },
 
+    attachZoneBlade() {
+        this.removeZoneBlade();
+        const canvas = document.createElement('canvas');
+        canvas.id = 'zone-blade-canvas';
+        canvas.style.cssText = 'position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:20;';
+        this.dropZone.appendChild(canvas);
+        BladeEffect.init('zone-blade-canvas');
+    },
+
+    removeZoneBlade() {
+        BladeEffect.stop();
+        const oldCanvas = document.getElementById('zone-blade-canvas');
+        if (oldCanvas) oldCanvas.remove();
+    },
+
     bindEvents() {
         this.gameArea.oncontextmenu = (e) => e.preventDefault();
+        this.dropZone.oncontextmenu = (e) => e.preventDefault();
+        this.dropZone.style.touchAction = 'none';
 
         this.handlePointerMove = (e) => {
             if (this.draggedShape) {
@@ -244,8 +275,12 @@ const Level3 = {
                 return;
             }
 
-            if (this.waitingForSlice && this.isSlicingInZone && !this.hasCutInCurrentSwipe && this.currentShapeInZone) {
-                this.checkZoneSlice(e.clientX, e.clientY);
+            if (this.waitingForSlice && this.isSlicingInZone && this.currentShapeInZone) {
+                BladeEffect.draw(e);
+                if (!this.hasCutInCurrentSwipe) {
+                    this.checkZoneSlice(e.clientX, e.clientY);
+                }
+                this.prevSlicePt = { x: e.clientX, y: e.clientY };
             }
         };
 
@@ -258,10 +293,10 @@ const Level3 = {
                 } else {
                     this.gameArea.appendChild(this.draggedShape);
                     const gameRect = this.gameArea.getBoundingClientRect();
-                    
+
                     let newLeft = e.clientX - gameRect.left - this.dragOffsetX;
                     let newTop = e.clientY - gameRect.top - this.dragOffsetY;
-                    
+
                     this.draggedShape.style.position = 'absolute';
                     this.draggedShape.style.left = `${newLeft}px`;
                     this.draggedShape.style.top = `${newTop}px`;
@@ -276,12 +311,9 @@ const Level3 = {
             if (this.isSlicingInZone) {
                 this.isSlicingInZone = false;
                 this.hasCutInCurrentSwipe = false;
-                this.cutLines.forEach(line => {
-                    if (!line.done) {
-                        line.passedStart = false;
-                        line.passedEnd = false;
-                    }
-                });
+                this.prevSlicePt = null;
+                this.polyEntryPt = null;
+                BladeEffect.stop();
             }
         };
 
@@ -290,11 +322,14 @@ const Level3 = {
             e.preventDefault();
             this.isSlicingInZone = true;
             this.hasCutInCurrentSwipe = false;
-            this.checkZoneSlice(e.clientX, e.clientY);
+            this.polyEntryPt = null;
+            this.prevSlicePt = { x: e.clientX, y: e.clientY };
+            BladeEffect.start(e);
         };
 
         window.addEventListener('pointermove', this.handlePointerMove);
         window.addEventListener('pointerup', this.handlePointerUp);
+        window.addEventListener('pointercancel', this.handlePointerUp);
     },
 
     isOverDropZone(clientX, clientY) {
@@ -307,14 +342,16 @@ const Level3 = {
         );
     },
 
-    dropShapeInZone(element) {
+        dropShapeInZone(element) {
         this.currentShapeInZone = element;
+        this.cutLines = [];
         this.dropZone.innerHTML = '';
+        this.dropZone.style.position = 'relative';
 
         const zoneSize = window.innerWidth <= 768 ? 135 : 175;
         element.style.width = `${zoneSize}px`;
         element.style.height = `${zoneSize}px`;
-        
+
         this.dropZone.appendChild(element);
         element.style.position = 'absolute';
         element.style.left = '50%';
@@ -323,149 +360,95 @@ const Level3 = {
         element.style.zIndex = '10';
         element.style.pointerEvents = 'none';
 
-        this.generateCutLines(element);
-        this.showResult("Режь по линиям!", false);
-        
+        this.attachZoneBlade();
+
+        this.showResult(`Разрежь ${this.targetCutsCount} раза!`, false);
         this.waitingForSlice = true;
     },
 
-    generateCutLines(element) {
-        const vertices = JSON.parse(element.dataset.vertices);
-        const linesCount = Math.random() < 0.5 ? 2 : 3;
-        this.cutLines = [];
-
-        const getRandomEdgePoint = (edgeIndex) => {
-            const vA = vertices[edgeIndex % vertices.length];
-            const vB = vertices[(edgeIndex + 1) % vertices.length];
-            const t = 0.25 + Math.random() * 0.5;
-            return {
-                x: Math.round((vA.x + (vB.x - vA.x) * t) * 10) / 10,
-                y: Math.round((vA.y + (vB.y - vA.y) * t) * 10) / 10
-            };
-        };
-
-        let attempts = 0;
-        while (this.cutLines.length < linesCount && attempts < 50) {
-            attempts++;
-            const edge1 = Math.floor(Math.random() * vertices.length);
-
-            const offset = Math.max(1, Math.floor(vertices.length / 2));
-            const edge2 = (edge1 + offset + (Math.random() < 0.5 ? 0 : 1)) % vertices.length;
-            if (edge1 === edge2) continue;
-
-            const p1 = getRandomEdgePoint(edge1);
-            const p2 = getRandomEdgePoint(edge2);
-
-            const length = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-            if (length < 45) continue; 
-
-            const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
-
-            const tooCloseInAngle = this.cutLines.some(existing => {
-                const existingAngle = Math.atan2(existing.p2.y - existing.p1.y, existing.p2.x - existing.p1.x);
-                let diff = Math.abs(angle - existingAngle) % Math.PI;
-                if (diff > Math.PI / 2) diff = Math.PI - diff;
-                return diff < 0.6;
-            });
-
-            if (tooCloseInAngle) continue;
-
-            this.cutLines.push({
-                p1,
-                p2,
-                passedStart: false,
-                passedEnd: false,
-                done: false
-            });
+    isPointInPolygon(px, py, vertices) {
+        let inside = false;
+        for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
+            const xi = vertices[i].x, yi = vertices[i].y;
+            const xj = vertices[j].x, yj = vertices[j].y;
+            const intersect = ((yi > py) !== (yj > py)) &&
+                (px < (xj - xi) * (py - yi) / ((yj - yi) || 0.0001) + xi);
+            if (intersect) inside = !inside;
         }
-
-        if (this.cutLines.length === 0) {
-            const p1 = getRandomEdgePoint(0);
-            const p2 = getRandomEdgePoint(1);
-            this.cutLines.push({ p1, p2, passedStart: false, passedEnd: false, done: false });
-        }
-
-        this.renderCutLinesSVG(element);
+        return inside;
     },
 
     renderCutLinesSVG(element) {
-        const linesSvg = this.cutLines.map(line => {
-            if (line.done) {
-                return `<line x1="${line.p1.x}" y1="${line.p1.y}" x2="${line.p2.x}" y2="${line.p2.y}" stroke="#1e272e" stroke-width="6" stroke-linecap="round" />`;
-            } else {
-                return `
-                    <line x1="${line.p1.x}" y1="${line.p1.y}" x2="${line.p2.x}" y2="${line.p2.y}" stroke="rgba(0,0,0,0.45)" stroke-width="7" stroke-dasharray="7,5" stroke-linecap="round" />
-                    <line x1="${line.p1.x}" y1="${line.p1.y}" x2="${line.p2.x}" y2="${line.p2.y}" stroke="#ffffff" stroke-width="4" stroke-dasharray="7,5" stroke-linecap="round" />
-                `;
-            }
-        }).join('');
+        const linesSvg = this.cutLines.map(line => `
+            <line x1="${line.p1.x}" y1="${line.p1.y}" x2="${line.p2.x}" y2="${line.p2.y}" stroke="rgba(255,255,255,0.75)" stroke-width="7" stroke-linecap="round" />
+            <line x1="${line.p1.x}" y1="${line.p1.y}" x2="${line.p2.x}" y2="${line.p2.y}" stroke="#1e272e" stroke-width="4" stroke-linecap="round" />
+        `).join('');
 
         element.innerHTML = `<svg viewBox="0 0 100 100" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none;">${linesSvg}</svg>`;
     },
 
     checkZoneSlice(clientX, clientY) {
-        if (this.hasCutInCurrentSwipe) return;
+        if (this.hasCutInCurrentSwipe || !this.currentShapeInZone || !this.prevSlicePt) return;
 
         const rect = this.currentShapeInZone.getBoundingClientRect();
-        const endTolerance = rect.width * 0.15;
-        const corridorTolerance = rect.width * 0.16;
+        const vertices = JSON.parse(this.currentShapeInZone.dataset.vertices);
 
-        const distToLine = (px, py, x1, y1, x2, y2) => {
-            const len = Math.hypot(x2 - x1, y2 - y1);
-            if (len === 0) return Math.hypot(px - x1, py - y1);
-            return Math.abs((y2 - y1) * px - (x2 - x1) * py + x2 * y1 - y2 * x1) / len;
-        };
+        const steps = 5;
+        for (let s = 1; s <= steps; s++) {
+            const t = s / steps;
+            const cx = this.prevSlicePt.x + (clientX - this.prevSlicePt.x) * t;
+            const cy = this.prevSlicePt.y + (clientY - this.prevSlicePt.y) * t;
 
-        for (let line of this.cutLines) {
-            if (line.done) continue;
-
-            const t1 = {
-                x: rect.left + (line.p1.x / 100) * rect.width,
-                y: rect.top + (line.p1.y / 100) * rect.height
-            };
-            const t2 = {
-                x: rect.left + (line.p2.x / 100) * rect.width,
-                y: rect.top + (line.p2.y / 100) * rect.height
+            const pt = {
+                x: ((cx - rect.left) / rect.width) * 100,
+                y: ((cy - rect.top) / rect.height) * 100
             };
 
-            const isInsideBox = clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
-            if (isInsideBox && distToLine(clientX, clientY, t1.x, t1.y, t2.x, t2.y) > corridorTolerance) {
-                line.passedStart = false;
-                line.passedEnd = false;
-                continue;
-            }
+            const inside = this.isPointInPolygon(pt.x, pt.y, vertices);
 
-            if (Math.hypot(clientX - t1.x, clientY - t1.y) <= endTolerance) {
-                line.passedStart = true;
-            }
-            if (Math.hypot(clientX - t2.x, clientY - t2.y) <= endTolerance) {
-                line.passedEnd = true;
-            }
-
-            if (line.passedStart && line.passedEnd) {
-                line.done = true;
-                this.hasCutInCurrentSwipe = true;
-
-                this.cutLines.forEach(other => {
-                    if (!other.done) {
-                        other.passedStart = false;
-                        other.passedEnd = false;
-                    }
-                });
-
-                this.currentShapeInZone.style.transform = 'translate(-50%, -50%) scale(0.92)';
-                setTimeout(() => {
-                    if (this.currentShapeInZone) {
-                        this.currentShapeInZone.style.transform = 'translate(-50%, -50%) scale(1)';
-                    }
-                }, 120);
-
-                this.renderCutLinesSVG(this.currentShapeInZone);
-
-                if (this.cutLines.every(l => l.done)) {
-                    this.processCut();
+            if (!this.polyEntryPt) {
+                if (inside) {
+                    this.polyEntryPt = pt;
                 }
-                break;
+            } else {
+                if (!inside) {
+                    const cutLen = Math.hypot(pt.x - this.polyEntryPt.x, pt.y - this.polyEntryPt.y);
+                    if (cutLen < 12) {
+                        this.polyEntryPt = null;
+                        continue;
+                    }
+
+                    const dx = pt.x - this.polyEntryPt.x;
+                    const dy = pt.y - this.polyEntryPt.y;
+                    const p1 = {
+                        x: Math.max(0, Math.min(100, this.polyEntryPt.x - dx * 0.25)),
+                        y: Math.max(0, Math.min(100, this.polyEntryPt.y - dy * 0.25))
+                    };
+                    const p2 = {
+                        x: Math.max(0, Math.min(100, pt.x + dx * 0.25)),
+                        y: Math.max(0, Math.min(100, pt.y + dy * 0.25))
+                    };
+
+                    this.hasCutInCurrentSwipe = true;
+                    this.cutLines.push({ p1, p2 });
+
+                    this.currentShapeInZone.style.transform = 'translate(-50%, -50%) scale(0.92)';
+                    setTimeout(() => {
+                        if (this.currentShapeInZone) {
+                            this.currentShapeInZone.style.transform = 'translate(-50%, -50%) scale(1)';
+                        }
+                    }, 120);
+
+                    this.renderCutLinesSVG(this.currentShapeInZone);
+
+                    const cutsLeft = this.targetCutsCount - this.cutLines.length;
+                    if (cutsLeft > 0) {
+                        this.showResult(`Осталось разрезов: ${cutsLeft}`, false);
+                    } else {
+                        this.processCut();
+                    }
+                    return;
+                }
             }
         }
     },
@@ -483,17 +466,19 @@ const Level3 = {
 
         clearTimeout(this.resultTimeout);
         this.resultTimeout = setTimeout(() => {
-        el.classList.remove('show');
-
+            el.classList.remove('show');
         }, 1500);
     },
 
     processCut() {
-
         this.waitingForSlice = false;
         this.isSlicingInZone = false;
-        const el = this.currentShapeInZone;
+        this.hasCutInCurrentSwipe = false;
+        this.prevSlicePt = null;
+        this.polyEntryPt = null;
+        this.removeZoneBlade();
 
+        const el = this.currentShapeInZone;
         this.shatterPolygonPieces(el);
         el.remove();
 
@@ -503,13 +488,12 @@ const Level3 = {
 
         setTimeout(() => {
             if (!this.currentShapeInZone && !this.isLevelEnding) {
-                this.dropZone.innerHTML = 'Окно разрезания';
+                this.dropZone.innerHTML = '<p>Окно разрезания</p>';
             }
         }, 400);
     },
 
     shatterPolygonPieces(element) {
-        
         const rect = element.getBoundingClientRect();
         const size = rect.width;
         const color = element.dataset.color;
@@ -520,7 +504,7 @@ const Level3 = {
             const nextPieces = [];
 
             for (let poly of pieces) {
-            const [pA, pB] = ShapesFactory.slicePolygon(poly, line.p1, line.p2);
+                const [pA, pB] = ShapesFactory.slicePolygon(poly, line.p1, line.p2);
                 if (pA.length >= 3) nextPieces.push(pA);
                 if (pB.length >= 3) nextPieces.push(pB);
             }
@@ -554,18 +538,21 @@ const Level3 = {
             setTimeout(() => piece.remove(), 950);
         });
     },
-    
+
     stop() {
         this.isLevelEnding = true;
         clearInterval(this.spawnTimer);
         cancelAnimationFrame(this.animationFrameId);
         clearTimeout(this.resultTimeout);
+        this.lastFrameTime = null;
+        this.removeZoneBlade();
 
         const screenGame = document.getElementById('screen-game');
         if (screenGame) screenGame.classList.remove('level3-layout');
-        
+
         window.removeEventListener('pointermove', this.handlePointerMove);
         window.removeEventListener('pointerup', this.handlePointerUp);
+        window.removeEventListener('pointercancel', this.handlePointerUp);
         if (this.dropZone) this.dropZone.onpointerdown = null;
 
         if (this.draggedShape) {
@@ -578,7 +565,7 @@ const Level3 = {
         }
 
         document.querySelectorAll('.shape, .slice-piece').forEach(el => el.remove());
-        
+
         document.getElementById('digit-value').textContent = '';
         document.getElementById('result-text').classList.remove('show');
         this.activeShapes = [];

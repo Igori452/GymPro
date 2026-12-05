@@ -3,11 +3,22 @@ const Level2 = {
     config: {
         timeLimit: 60,
         spawnInterval: 950, 
-        baseFallSpeed: 1.7,  
+        baseFallSpeed: 120,
         pointsForCut: 15,
         pointsForWrong: -10,
         pointsForMiss: -5    
     },
+
+    speedModes: {
+        slow:   { label: 'Медленно', multiplier: 0.6, spawnInterval: 1400 },
+        medium: { label: 'Средне',   multiplier: 1.0, spawnInterval: 950 },
+        fast:   { label: 'Быстро',   multiplier: 1.6, spawnInterval: 650 }
+    },
+
+    currentSpeedMode: 'medium',
+    speedMultiplier: 1.0,
+    lastFrameTime: null,
+
 
     colorNames: {
         '#e74c3c': 'КРАСНЫЕ', '#3498db': 'СИНИЕ', '#2ecc71': 'ЗЕЛЕНЫЕ', 
@@ -31,16 +42,90 @@ const Level2 = {
         this.isLevelEnding = false;
         this.gameArea = gameArea;
         this.activeShapes = [];
+        this.currentSpeedMode = 'medium';
+        this.speedMultiplier = this.speedModes.medium.multiplier;
+        this.lastFrameTime = null;
 
         const oldShapes = gameArea.querySelectorAll('.shape, .slice-piece');
         oldShapes.forEach(shape => shape.remove());
 
+        this.createSpeedControls();
         this.generateTask();
         this.bindEvents(); 
 
-        this.spawnTimer = setInterval(() => this.spawnShape(), this.config.spawnInterval);
-        this.animate();
+        this.spawnTimer = setInterval(() => this.spawnShape(), this.speedModes.medium.spawnInterval);
+        this.animationFrameId = requestAnimationFrame((ts) => this.animate(ts));
     },
+
+    createSpeedControls() {
+        this.removeSpeedControls();
+
+        const controls = document.createElement('div');
+        controls.id = 'l2-speed-controls';
+        controls.style.cssText = `
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 14px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 8px 16px;
+            margin: 8px auto;
+            border-radius: 10px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            font-family: inherit;
+            font-size: 14px;
+            color: #333;
+            width: fit-content;
+            max-width: 95%;
+        `;
+
+        const title = document.createElement('span');
+        title.textContent = 'Скорость:';
+        title.style.cssText = 'font-weight: bold; color: #555;';
+        controls.appendChild(title);
+
+        Object.entries(this.speedModes).forEach(([key, mode]) => {
+            const label = document.createElement('label');
+            label.style.cssText = 'display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none;';
+
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'level2-speed';
+            radio.value = key;
+            radio.checked = (key === this.currentSpeedMode);
+            radio.style.cursor = 'pointer';
+
+            radio.addEventListener('change', () => {
+                if (radio.checked) {
+                    this.setSpeedMode(key);
+                }
+            });
+
+            label.appendChild(radio);
+            label.appendChild(document.createTextNode(mode.label));
+            controls.appendChild(label);
+        });
+
+        this.gameArea.parentNode.insertBefore(controls, this.gameArea);
+    },
+
+    setSpeedMode(modeKey) {
+        const mode = this.speedModes[modeKey];
+        if (!mode) return;
+
+        this.currentSpeedMode = modeKey;
+        this.speedMultiplier = mode.multiplier;
+
+        clearInterval(this.spawnTimer);
+        this.spawnTimer = setInterval(() => this.spawnShape(), mode.spawnInterval);
+    },
+
+    removeSpeedControls() {
+        const oldControls = document.getElementById('l2-speed-controls');
+        if (oldControls) oldControls.remove();
+    },
+
 
     generateTask() {
         const colorsKeys = Object.keys(this.colorNames);
@@ -195,28 +280,34 @@ const Level2 = {
         el.style.left = `${x}px`;
         el.style.top = `-${size}px`; 
         
+        el.dataset.speed = this.config.baseFallSpeed + Math.random() * 60;
+
         el.dataset.speed = this.config.baseFallSpeed + Math.random() * 1.1; 
         el.dataset.isTarget = isTarget;
         el.dataset.lane = chosenLane;
+        
 
         this.activeShapes.push(el);
         this.gameArea.appendChild(el);
     },
 
-    animate() {
+    animate(timestamp) {
         if (this.isLevelEnding) return;
+
+        if (!this.lastFrameTime) this.lastFrameTime = timestamp;
+        const deltaTime = Math.min((timestamp - this.lastFrameTime) / 1000, 0.1);
+        this.lastFrameTime = timestamp;
 
         const areaHeight = this.gameArea.clientHeight;
 
         for (let i = this.activeShapes.length - 1; i >= 0; i--) {
             const el = this.activeShapes[i];
-            
             if (el.classList.contains('cut')) continue;
 
             let currentTop = parseFloat(el.style.top);
-            let speed = parseFloat(el.dataset.speed);
+            let speed = parseFloat(el.dataset.speed) * this.speedMultiplier;
             
-            currentTop += speed;
+            currentTop += speed * deltaTime;
             el.style.top = `${currentTop}px`;
 
             if (currentTop > areaHeight) {
@@ -227,7 +318,7 @@ const Level2 = {
                 this.activeShapes.splice(i, 1);
             }
         }
-        this.animationFrameId = requestAnimationFrame(() => this.animate());
+        this.animationFrameId = requestAnimationFrame((ts) => this.animate(ts));
     },
 
     handleTargetHit(element, x1, y1, x2, y2) {
@@ -310,10 +401,11 @@ const Level2 = {
         this.isLevelEnding = true;
         clearInterval(this.spawnTimer);
         cancelAnimationFrame(this.animationFrameId);
+        this.removeSpeedControls();
+        this.lastFrameTime = null;
 
         delete this.gameArea.dataset.touchBoundL2;
         const oldShapes = this.gameArea.querySelectorAll('.shape, .slice-piece');
-
         oldShapes.forEach(shape => shape.remove());
         this.activeShapes = [];
     }
